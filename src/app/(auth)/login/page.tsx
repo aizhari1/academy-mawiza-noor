@@ -48,21 +48,26 @@ function LoginForm() {
 
     startTransition(async () => {
       const upper = raw.toUpperCase()
-      const email = `${upper}@ashbal.local`
-      const emailLower = `${raw.toLowerCase()}@ashbal.local`
+      const domains = ['mawiza.local', 'ashbal.local']
 
-      const attempts: [string, string][] =
-        upper === 'ADMIN'
-          ? [
-              ['ADMIN@ashbal.local', 'AshbalADMIN'],
-              ['admin@ashbal.local', 'AshbalADMIN'],
-            ]
-          : [
-              [email, padPwd(raw)],
-              [emailLower, padPwd(raw)],
-              [email, raw],
-              [emailLower, raw],
-            ]
+      const attempts: [string, string][] = []
+      if (upper === 'ADMIN' || upper === 'ADMINISTRATOR') {
+        for (const d of domains) {
+          attempts.push([`admin@${d}`, 'MawizaADMIN'])
+          attempts.push([`ADMIN@${d}`, 'MawizaADMIN'])
+          attempts.push([`admin@${d}`, 'AshbalADMIN'])
+          attempts.push([`ADMIN@${d}`, 'AshbalADMIN'])
+        }
+      } else {
+        for (const d of domains) {
+          const email = `${upper}@${d}`
+          const emailLower = `${raw.toLowerCase()}@${d}`
+          attempts.push([email, padPwd(raw)])
+          attempts.push([emailLower, padPwd(raw)])
+          attempts.push([email, raw])
+          attempts.push([emailLower, raw])
+        }
+      }
 
       try {
         const supabase = createClient()

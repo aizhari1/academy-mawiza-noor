@@ -14,9 +14,9 @@ function homeForRole(r: string) {
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://piozgpqznyclihxxsufj.supabase.co'
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://plcynebifuyklfakzjyp.supabase.co'
   const key =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_RI0oKv_w26IzocHkJmrWiw_cvaSQeW0'
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_q1Vwrqpk0VzVLKOW0R_8IA_lUNwoTvr'
 
   const pathname = request.nextUrl.pathname
   const isPublic =
