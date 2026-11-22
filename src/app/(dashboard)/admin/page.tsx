@@ -128,16 +128,6 @@ export default async function AdminDashboard({
         </Link>
       </header>
 
-      {(active === 0 && teachers === 0) && (
-        <div className="px-4 mb-3">
-          <div className="rounded-xl p-3 text-[12px] font-bold" style={{ background: '#fff8e8', color: '#8a5a00' }}>
-            قاعدة البيانات لسه فاضية. لازم تنفّذ ملف الهجرة{' '}
-            <code className="text-[11px]">supabase/migrations/001_minimal.sql</code> من SQL Editor في
-            Supabase عشان تظهر الطلاب والدفعات.
-          </div>
-        </div>
-      )}
-
       <div className="px-4 mb-4 grid grid-cols-3 gap-2">
         {[
           { label: 'نشط', value: active, color: '#176b52' },
