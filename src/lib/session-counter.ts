@@ -1,25 +1,18 @@
-/**
- * عدّاد الطالب (students.last_session_num) هو المرجع الوحيد لرقم الحصة.
- */
-type Snap = { status?: string | null; session_num?: number | null } | null
+/** عدّاد حصص الطالب — منطق مشترك */
 
-const present = (s?: string | null) => s === 'حاضر' || s === 'متأخر'
-
-export async function adjustCounterAfterChange(sb: any, studentId: string, before: Snap, after: Snap): Promise<number> {
-  const { data: st } = await sb.from('students').select('last_session_num').eq('id', studentId).maybeSingle()
-  const stored = Math.max(0, Number(st?.last_session_num) || 0)
-
-  const removed = !!before && present(before.status) && !(after && present(after.status))
-  if (!removed) return stored
-
-  const n = before!.session_num == null ? null : Number(before!.session_num)
-  if (n !== null && n < stored) return stored
-
-  const next = Math.max(0, stored - 1)
-  if (next !== stored) await sb.from('students').update({ last_session_num: next }).eq('id', studentId)
-  return next
+export function nextSessionNum(last: number | null | undefined): number {
+  const n = Number(last || 0)
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) + 1 : 1
 }
 
-export async function resyncStudentCounter(sb: any, studentId: string, removedNum?: number | null): Promise<number> {
-  return adjustCounterAfterChange(sb, studentId, { status: 'حاضر', session_num: removedNum ?? null }, null)
+export function formatSessionProgress(last: number | null | undefined, monthly: number | null | undefined): string {
+  const l = Math.max(0, Math.floor(Number(last || 0)))
+  const m = Math.max(1, Math.floor(Number(monthly || 8)))
+  return `${l} / ${m}`
+}
+
+export function isPackageComplete(last: number | null | undefined, monthly: number | null | undefined): boolean {
+  const l = Math.max(0, Math.floor(Number(last || 0)))
+  const m = Math.max(1, Math.floor(Number(monthly || 8)))
+  return l >= m
 }
