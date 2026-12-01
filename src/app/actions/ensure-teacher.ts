@@ -22,6 +22,10 @@ export async function ensureMyTeacher() {
   }
 }
 
+/**
+ * غرفة التسميع: تحميل المعلم + الطلاب من السيرفر
+ * (قراءة students من المتصفح بترجع فاضي بسبب RLS)
+ */
 export async function getMySessionRoom() {
   const supabase = await createClient()
   const {
@@ -36,6 +40,7 @@ export async function getMySessionRoom() {
 
   const teacher = { id: r.teacher.id, name: r.teacher.name || '', code: r.teacher.code || null }
 
+  // service role بعد التحقق من هوية المعلم — نفس بيانات صفحة طلابي
   let sb: ReturnType<typeof serviceClient> | typeof supabase = supabase
   try {
     sb = serviceClient()
@@ -45,9 +50,7 @@ export async function getMySessionRoom() {
 
   const { data, error } = await sb
     .from('students')
-    .select(
-      'id, code, name, phone, last_session_num, monthly_sessions, session_duration, subscription_type, status'
-    )
+    .select('id, code, name, phone, last_session_num, monthly_sessions, session_duration, subscription_type, status')
     .eq('teacher_id', teacher.id)
     .eq('status', 'نشط')
     .order('name')
@@ -69,6 +72,7 @@ export async function getMySessionRoom() {
     }
   }
 
+  // حصص كل طالب عند المعلم الشهر ده (بتصفّر أول الشهر وبعد التسوية) — من غير "من 12"
   const monthCounts: Record<string, number> = {}
   try {
     const w = await teacherCountWindow(sb as any, { id: teacher.id, name: teacher.name })
@@ -84,8 +88,26 @@ export async function getMySessionRoom() {
       if (a.student_id) monthCounts[a.student_id] = (monthCounts[a.student_id] || 0) + 1
     }
   } catch {
-    /* */
+    /* العدّ مش حرج */
   }
 
-  return { teacher, students, monthCounts, error: null }
+  // رابط الحلقة (Zoom/Meet) من جدول المواعيد — لكل طالب آخر رابط متسجّل
+  const links: Record<string, string> = {}
+  try {
+    const { data: sched } = await (sb as any)
+      .from('schedule_entries')
+      .select('student_id, notes, created_at')
+      .eq('teacher_id', teacher.id)
+      .not('student_id', 'is', null)
+      .order('created_at', { ascending: true })
+      .limit(1000)
+    for (const row of sched || []) {
+      const m = String(row.notes || '').match(/ZOOM=(\S+)/)
+      if (m && row.student_id && /^https?:\/\//i.test(m[1])) links[row.student_id] = m[1]
+    }
+  } catch {
+    /* الروابط مش حرجة */
+  }
+
+  return { teacher, students, monthCounts, links, error: null }
 }

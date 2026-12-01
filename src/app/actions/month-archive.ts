@@ -4,6 +4,10 @@ import { createClient } from '@/lib/supabase/server'
 import { currentMonthKey, previousMonthKey } from '@/lib/dues'
 import { fetchAll } from '@/lib/dues-engine'
 
+/**
+ * أول ما يدخل شهر جديد: يحفظ ملخص الشهر السابق في activity_log
+ * (حصص، مدفوعات، مستحقات) مرة واحدة فقط لكل شهر.
+ */
 export async function ensureMonthArchived() {
   const supabase = await createClient()
   const {
@@ -14,6 +18,7 @@ export async function ensureMonthArchived() {
   const cur = currentMonthKey()
   const prev = previousMonthKey()
 
+  // هل اتحفظ ملخص الشهر السابق؟
   const { data: existing } = await supabase
     .from('activity_log')
     .select('id')
@@ -26,10 +31,13 @@ export async function ensureMonthArchived() {
   }
 
   const start = `${prev}-01`
+  // آخر يوم في الشهر السابق
   const [y, m] = prev.split('-').map(Number)
   const lastDay = new Date(y, m, 0).getDate()
   const end = `${prev}-${String(lastDay).padStart(2, '0')}`
 
+  // .limit(5000) كانت بتتقصّ فعليًا عند 1000 صف (حد Supabase) فالأرشيف كان بيطلع أقل من الحقيقي
+  // — بنقرأ بالصفحات بترتيب ثابت، ونحسب الحضور بنفس تعريف الرواتب (حاضر + متأخر)
   let att: { id: string; status: string | null }[]
   let pays: { id: string; amount: number | null }[]
   let students: { id: string; amount_due: number | null; status: string | null }[]
@@ -58,6 +66,7 @@ export async function ensureMonthArchived() {
       ),
     ])
   } catch (e: any) {
+    // مانسجّلش أرشيف ناقص — هنحاول تاني في أول زيارة بعدها
     return { error: e?.message || 'تعذّر جلب بيانات الشهر للأرشفة' }
   }
 
