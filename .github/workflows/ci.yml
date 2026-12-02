@@ -31,16 +31,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
+          # مفيش package-lock.json حاليًا — cache: npm بيفشل بدونه
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm install --no-audit --no-fund
 
       - name: Build
         run: npm run build
 
   # نشر الإنتاج بيحصل تلقائي من ربط Vercel ← GitHub (main)
-  # لو حابب تنشر يدوي من Actions: أضف أسرار VERCEL_TOKEN + VERCEL_ORG_ID + VERCEL_PROJECT_ID
+  # نشر يدوي: أضف أسرار VERCEL_TOKEN + VERCEL_ORG_ID + VERCEL_PROJECT_ID ثم Run workflow
   deploy-vercel:
     name: Deploy Vercel (manual)
     runs-on: ubuntu-latest
@@ -56,7 +56,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
 
       - name: Install Vercel CLI
         run: npm install -g vercel@latest
