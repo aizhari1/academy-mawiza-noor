@@ -43,13 +43,7 @@ function userIdFromAuthCookies(
   return undefined
 }
 
-/** يتأكد إن المستخدم الحالي أدمن أو مشرف */
-export async function requireStaff(): Promise<{
-  ok: boolean
-  userId?: string
-  role?: string
-  error?: string
-}> {
+async function resolveUserAndRole(): Promise<{ userId?: string; role: string }> {
   const supabase = await createClient()
   let userId: string | undefined
 
@@ -82,7 +76,7 @@ export async function requireStaff(): Promise<{
     }
   }
 
-  if (!userId) return { ok: false, error: 'غير مصرح — سجّل دخول من جديد' }
+  if (!userId) return { role: '' }
 
   let role = ''
   try {
@@ -102,8 +96,35 @@ export async function requireStaff(): Promise<{
     }
   }
 
+  return { userId, role }
+}
+
+/** يتأكد إن المستخدم الحالي أدمن أو مشرف */
+export async function requireStaff(): Promise<{
+  ok: boolean
+  userId?: string
+  role?: string
+  error?: string
+}> {
+  const { userId, role } = await resolveUserAndRole()
+  if (!userId) return { ok: false, error: 'غير مصرح — سجّل دخول من جديد' }
   if (role !== 'admin' && role !== 'supervisor') {
     return { ok: false, error: 'للإدارة والإشراف فقط' }
+  }
+  return { ok: true, userId, role }
+}
+
+/** يتأكد إن المستخدم الحالي أدمن فقط */
+export async function requireAdmin(): Promise<{
+  ok: boolean
+  userId?: string
+  role?: string
+  error?: string
+}> {
+  const { userId, role } = await resolveUserAndRole()
+  if (!userId) return { ok: false, error: 'غير مصرح — سجّل دخول من جديد' }
+  if (role !== 'admin') {
+    return { ok: false, error: 'للإدارة فقط' }
   }
   return { ok: true, userId, role }
 }
