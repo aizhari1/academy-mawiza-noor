@@ -12,7 +12,7 @@ jobs:
   build:
     name: Build APK
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -29,47 +29,88 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # لا نستخدم حزمة tools القديمة (اتشالت من Google) — نثبت اللي محتاجه بس
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
 
-      - name: Install Capacitor deps
+      - name: Install Capacitor dependencies
         working-directory: android-app
         run: npm install --no-audit --no-fund
 
-      - name: Write local.properties
-        working-directory: android-app/android
-        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Generate Android project
+        working-directory: android-app
+        run: |
+          set -e
+          # امسح أي هيكل ناقص من قبل وأولّد مشروع Capacitor كامل
+          rm -rf android
+          npx cap add android
+          npx cap sync android
 
-      - name: Make gradlew executable
-        working-directory: android-app/android
-        run: chmod +x gradlew
+      - name: Apply white-background logo icons
+        working-directory: android-app
+        run: |
+          set -e
+          python3 - <<'PY'
+          import os, urllib.request
+          from pathlib import Path
+          try:
+              from PIL import Image
+          except ImportError:
+              import subprocess, sys
+              subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--quiet', 'pillow'])
+              from PIL import Image
+
+          logo_url = 'https://piozgpqznyclihxxsufj.supabase.co/storage/v1/object/public/brand/logo.png'
+          logo_path = Path('/tmp/mawiza-logo.png')
+          urllib.request.urlretrieve(logo_url, logo_path)
+          src = Image.open(logo_path).convert('RGBA')
+
+          def white_icon(size, out):
+              canvas = Image.new('RGBA', (size, size), (255, 255, 255, 255))
+              pad = 0.14
+              max_side = int(size * (1 - 2 * pad))
+              ratio = min(max_side / src.width, max_side / src.height)
+              nw, nh = max(1, int(src.width * ratio)), max(1, int(src.height * ratio))
+              logo = src.resize((nw, nh), Image.Resampling.LANCZOS)
+              canvas.paste(logo, ((size - nw) // 2, (size - nh) // 2), logo)
+              out.parent.mkdir(parents=True, exist_ok=True)
+              canvas.convert('RGB').save(out, 'PNG')
+
+          res = Path('android/app/src/main/res')
+          sizes = {
+              'mipmap-mdpi': 48,
+              'mipmap-hdpi': 72,
+              'mipmap-xhdpi': 96,
+              'mipmap-xxhdpi': 144,
+              'mipmap-xxxhdpi': 192,
+          }
+          for folder, size in sizes.items():
+              d = res / folder
+              for name in ('ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png'):
+                  white_icon(size, d / name)
+          print('icons applied')
+          PY
+
+      - name: Configure app identity
+        working-directory: android-app
+        run: |
+          set -e
+          # اسم التطبيق
+          sed -i 's/>My App</>موعظة ونور</g' android/app/src/main/res/values/strings.xml || true
+          sed -i 's/>capacitor-app</>موعظة ونور</g' android/app/src/main/res/values/strings.xml || true
+          # sdk path
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+          chmod +x android/gradlew
 
       - name: Build Debug APK
         working-directory: android-app/android
         run: ./gradlew assembleDebug --no-daemon --max-workers=2
-
-      - name: Build Release APK
-        working-directory: android-app/android
-        env:
-          MAWIZA_STORE_PASSWORD: ${{ secrets.MAWIZA_STORE_PASSWORD }}
-          MAWIZA_KEY_PASSWORD: ${{ secrets.MAWIZA_KEY_PASSWORD }}
-          MAWIZA_KEY_ALIAS: ${{ secrets.MAWIZA_KEY_ALIAS }}
-        run: |
-          export MAWIZA_STORE_PASSWORD="${MAWIZA_STORE_PASSWORD:-mawiza2026}"
-          export MAWIZA_KEY_PASSWORD="${MAWIZA_KEY_PASSWORD:-mawiza2026}"
-          export MAWIZA_KEY_ALIAS="${MAWIZA_KEY_ALIAS:-mawiza}"
-          ./gradlew assembleRelease --no-daemon --max-workers=2
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: mawiza-noor-debug
           path: android-app/android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
-
-      - name: Upload Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: mawiza-noor-release
-          path: android-app/android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
+          if-no-files-found: error
