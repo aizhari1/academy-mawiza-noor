@@ -1,0 +1,14 @@
+{
+  "appId": "com.mawiza.noor",
+  "appName": "موعظة ونور",
+  "webDir": "www",
+  "server": {
+    "url": "https://academy-mawiza-noor.vercel.app",
+    "cleartext": false,
+    "allowNavigation": [
+      "academy-mawiza-noor.vercel.app",
+      "*.vercel.app",
+      "*.supabase.co"
+    ]
+  }
+}
