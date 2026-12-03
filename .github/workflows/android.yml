@@ -46,12 +46,68 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Persist cookies + open login
+        working-directory: android-app
+        run: |
+          set -e
+          # MainActivity: قبول الكوكيز عشان الجلسة تتحفظ
+          MAIN=$(find android -name MainActivity.java | head -1)
+          if [ -n "$MAIN" ]; then
+            cat > "$MAIN" << 'JAVA'
+          package com.mawiza.noor;
+
+          import android.os.Bundle;
+          import android.webkit.CookieManager;
+          import android.webkit.WebView;
+          import androidx.activity.EdgeToEdge;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  EdgeToEdge.enable(this);
+                  try {
+                      CookieManager cm = CookieManager.getInstance();
+                      cm.setAcceptCookie(true);
+                      WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                      if (webView != null) {
+                          cm.setAcceptThirdPartyCookies(webView, true);
+                          webView.getSettings().setDomStorageEnabled(true);
+                          webView.getSettings().setDatabaseEnabled(true);
+                      }
+                  } catch (Exception ignored) {}
+              }
+          }
+          JAVA
+          fi
+          # تأكيد رابط اللوجين في كاباسيتور
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('capacitor.config.json')
+          cfg = json.loads(p.read_text())
+          cfg.setdefault('server', {})
+          cfg['server']['url'] = 'https://academy-mawiza-noor.vercel.app/login'
+          cfg['server']['cleartext'] = False
+          cfg['server']['allowNavigation'] = [
+              'academy-mawiza-noor.vercel.app',
+              '*.vercel.app',
+              '*.supabase.co',
+          ]
+          p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + '\n')
+          Path('android/app/src/main/assets/capacitor.config.json').write_text(
+              json.dumps(cfg, indent=2, ensure_ascii=False) + '\n'
+          )
+          print('capacitor url ->', cfg['server']['url'])
+          PY
+
       - name: Apply white-background logo icons
         working-directory: android-app
         run: |
           set -e
           python3 - <<'PY'
-          import os, urllib.request, subprocess, sys
+          import urllib.request, subprocess, sys
           from pathlib import Path
           try:
               from PIL import Image
