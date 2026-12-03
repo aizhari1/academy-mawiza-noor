@@ -1,8 +1,11 @@
 import { createClient } from '@/lib/supabase/server'
+import { filterCardsForRole } from '@/lib/role-cards'
 import { redirect } from 'next/navigation'
+import { LogoutButton } from '@/components/LogoutButton'
 import Link from 'next/link'
 import { currentMonthKey, monthBounds, monthLabelAr } from '@/lib/dues'
 import { resolveTeacherForUser } from '@/lib/resolve-teacher'
+import { NotificationBell } from '@/components/NotificationBell'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +31,7 @@ export default async function TeacherDashboard() {
         <p className="text-[13px] mt-2" style={{ color: '#6f7974' }}>
           {resolved.message ||
             (role === 'admin' || role === 'supervisor'
-              ? 'لوحة المعلم للمعلمين فقط. ادخل من حساب المعلم للتسميع والطلاب.'
+              ? 'لوحة المعلم للمعلمين فقط. ادخل من حساب المعلم (مثل مصطفى منيع) للتسميع والطلاب.'
               : 'تواصل مع الإدارة من «إدارة المستخدمين» واضغط إصلاح تلقائي.')}
         </p>
         <div className="flex flex-col gap-2 mt-4">
@@ -75,7 +78,7 @@ export default async function TeacherDashboard() {
   const trials = tr ?? 0
   const isStaff = role === 'admin' || role === 'supervisor' || resolved.role === 'admin' || resolved.role === 'supervisor'
 
-  const cards = [
+  const cardsAll = [
     { href: '/teacher/students', icon: 'groups', title: 'طلابي', desc: 'تسجيل حضور بعد كل حصة' },
     { href: '/teacher/session', icon: 'mic', title: 'غرفة التسميع', desc: 'حفظ ومراجعة وتجويد' },
     { href: '/teacher/schedule', icon: 'calendar_month', title: 'جدولي', desc: 'مواعيد الحصص' },
@@ -84,17 +87,15 @@ export default async function TeacherDashboard() {
     { href: '/teacher/trials', icon: 'person_add', title: 'حصصي التجريبية', desc: 'تقرير التجربة والاشتراك' },
     { href: '/teacher/attendance', icon: 'menu_book', title: 'سجل حصصي', desc: monthLabelAr(monthKey) },
     { href: '/teacher/chat', icon: 'chat', title: 'محادثة الإدارة', desc: 'استقبال والرد على الإدارة' },
-    { href: '/teacher/note', icon: 'edit_note', title: 'ملاحظة للإدارة', desc: 'طلب أو ملاحظة' },
+    { href: '/teacher/notifications', icon: 'notifications', title: 'الإشعارات', desc: 'حصص فائتة وتنبيهات مهمة' },
   ]
+  const cards = isStaff ? cardsAll : await filterCardsForRole('teacher', cardsAll)
 
   return (
-    <div className="min-h-dvh max-w-lg mx-auto pb-8 dash-page">
+    <div className="min-h-dvh max-w-lg mx-auto pb-24 dash-page">
       <div className="px-4 pt-5 pb-6 dash-hero">
         <div className="flex justify-between items-start text-white mb-5">
-          <Link href="/login" className="text-[12px] opacity-80">
-            خروج
-          </Link>
-          <div className="text-left">
+          <div className="text-right">
             <h1 className="text-[18px] font-bold text-white">موعظة ونور</h1>
             <p className="text-[12px] opacity-85 mt-0.5 text-white">
               أهلاً، {profile?.full_name || teacher?.name || 'معلم'}
@@ -103,6 +104,14 @@ export default async function TeacherDashboard() {
             {(resolved.linked || resolved.created) && (
               <p className="text-[10px] opacity-90 mt-1 text-white">✓ {resolved.message}</p>
             )}
+          </div>
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <LogoutButton
+              compact
+              label="خروج"
+              className="text-[12px] font-bold px-3 py-1.5 rounded-full bg-white text-[#ba1a1a]"
+            />
           </div>
         </div>
         <div className="grid grid-cols-3 text-center text-white">
@@ -128,8 +137,12 @@ export default async function TeacherDashboard() {
             style={{ background: '#fff8e8', color: '#8a5a00' }}
           >
             {isStaff
-              ? 'أنت داخل بحساب الإدارة — ملف المعلم فاضي من الطلاب. للتسميع: اخرج وادخل بحساب المعلم.'
-              : 'مفيش طلاب مرتبطين بيك حالياً. من الإشراف/الإدارة: تعديل طالب → اختَر المعلم.'}
+              ? 'أنت داخل بحساب الإدارة — ملف المعلم «' +
+                (teacher.name || '') +
+                '» فاضي من الطلاب. للتسميع: اخرج وادخل بحساب المعلم (مثل مصطفى منيع).'
+              : 'مفيش طلاب مرتبطين بيك حالياً. من الإشراف/الإدارة: تعديل طالب → اختَر المعلم «' +
+                (teacher.name || '') +
+                '».'}
           </p>
           {isStaff && (
             <div className="flex gap-2 justify-center">
@@ -140,11 +153,7 @@ export default async function TeacherDashboard() {
               >
                 لوحة الإدارة
               </Link>
-              <Link
-                href="/login"
-                className="px-4 py-2 rounded-xl text-[12px] font-bold"
-                style={{ background: '#e8f7f0', color: '#176b52' }}
-              >
+              <Link href="/login" className="px-4 py-2 rounded-xl text-[12px] font-bold" style={{ background: '#e8f7f0', color: '#176b52' }}>
                 دخول كمعلم
               </Link>
             </div>
@@ -163,6 +172,21 @@ export default async function TeacherDashboard() {
           ))}
         </div>
       </main>
+
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-2 max-w-lg mx-auto z-30" style={{ borderColor: '#cde8dc' }}>
+        {[
+          { href: '/teacher', icon: 'home', label: 'الرئيسية' },
+          { href: '/teacher/students', icon: 'groups', label: 'طلابي' },
+          { href: '/teacher/session', icon: 'mic', label: 'التسميع' },
+          { href: '/teacher/schedule', icon: 'calendar_month', label: 'جدولي' },
+          { href: '/teacher/chat', icon: 'chat', label: 'الإدارة' },
+        ].map((i) => (
+          <Link key={i.href} href={i.href} className="flex flex-col items-center gap-0.5 px-2">
+            <span className="material-symbols-outlined text-[22px]" style={{ color: '#176b52' }}>{i.icon}</span>
+            <span className="text-[10px]" style={{ color: '#3f4944' }}>{i.label}</span>
+          </Link>
+        ))}
+      </nav>
     </div>
   )
 }

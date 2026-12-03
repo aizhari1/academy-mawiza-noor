@@ -20,13 +20,14 @@ export default async function SupervisorMyEvalsPage() {
     .order('created_at', { ascending: false })
     .limit(50)
 
+  // فلترة الخاصة بالمشرف الحالي إن وُجد اسم/كود
   const mine = (evals ?? []).filter((e) => {
     const d = (e.details || {}) as any
     if (!d) return true
     if (d.supervisor_id === user.id) return true
     if (profile?.code && d.supervisor_code === profile.code) return true
     if (profile?.full_name && d.supervisor_name === profile.full_name) return true
-    return !d.supervisor_id && !d.supervisor_code
+    return !d.supervisor_id && !d.supervisor_code // عامة
   })
 
   let points = 0
@@ -42,16 +43,26 @@ export default async function SupervisorMyEvalsPage() {
           <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
         </Link>
         <div>
-          <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>تقييماتي ونقاطي</h1>
-          <p className="text-[11px]" style={{ color: '#6f7974' }}>{profile?.full_name || 'مشرف'}</p>
+          <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>
+            تقييماتي ونقاطي
+          </h1>
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>
+            {profile?.full_name || 'مشرف'}
+          </p>
         </div>
       </header>
 
       <div className="px-4 mb-4">
         <div className="card p-4 text-center">
-          <p className="text-[12px]" style={{ color: '#6f7974' }}>مجموع النقاط</p>
-          <p className="text-[32px] font-bold" style={{ color: '#c5a45d' }}>{points}</p>
-          <p className="text-[11px]" style={{ color: '#6f7974' }}>{mine.length} تقييم</p>
+          <p className="text-[12px]" style={{ color: '#6f7974' }}>
+            مجموع النقاط
+          </p>
+          <p className="text-[32px] font-bold" style={{ color: '#c5a45d' }}>
+            {points}
+          </p>
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>
+            {mine.length} تقييم
+          </p>
         </div>
       </div>
 

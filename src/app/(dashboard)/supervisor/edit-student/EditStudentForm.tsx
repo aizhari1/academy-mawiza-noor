@@ -2,7 +2,6 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { supervisorEditStudent } from './actions'
 import { tenureLabel } from '@/lib/student-tenure'
 
 type Teacher = { id: string; name: string }
@@ -24,6 +23,7 @@ type Student = {
   session_duration: number | null
   last_session_num: number | null
   amount_due: number | null
+  manual_due?: number | null
   price_per_session: number | null
   teacher_session_rate?: number | null
   teacher_id: string | null
@@ -31,6 +31,9 @@ type Student = {
   join_date?: string | null
   created_at?: string | null
   package_id?: string | null
+  ads_fee?: number | null
+  supervision_fee?: number | null
+  other_fee?: number | null
 }
 
 const inputCls = 'w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white'
@@ -75,112 +78,129 @@ export function EditStudentForm({
       ? String(student.teacher_session_rate)
       : ''
   )
-  const [amountDue, setAmountDue] = useState(String(student.amount_due ?? 0))
+  const [manualDue, setManualDue] = useState(String(student.manual_due ?? student.amount_due ?? 0))
+  const [adsFee, setAdsFee] = useState(String(student.ads_fee ?? 0))
+  const [supervisionFee, setSupervisionFee] = useState(String(student.supervision_fee ?? 0))
+  const [otherFee, setOtherFee] = useState(String(student.other_fee ?? 0))
 
   const pkg = useMemo(
     () => packages.find((p) => p.id === packageId) || null,
     [packages, packageId]
   )
 
-  function choosePackage(id: string) {
-    if (!id) {
-      setPackageId('')
-      return
-    }
+  function onPackageChange(id: string) {
+    setPackageId(id)
     const p = packages.find((x) => x.id === id)
     if (!p) return
-    const ps = perSession(p)
-    setPackageId(p.id)
-    setMonthlySessions(String(p.sessions_count))
+    setMonthlySessions(String(p.sessions_count || 8))
     setSessionDuration(String(p.duration_minutes || 30))
-    setPricePerSession(String(ps))
-    setAmountDue(String(Number(p.price) || 0))
-    setTeacherRate((prev) => (prev && Number(prev) > 0 ? prev : String(ps)))
+    setPricePerSession(String(perSession(p)))
+    setManualDue(String(Number(p.price) || 0))
   }
+
+  const profitPreview = useMemo(() => {
+    const sessions = Math.max(0, Number(monthlySessions) || 0)
+    const parent = Number(pricePerSession) || 0
+    const teacher = Number(teacherRate) || 0
+    const ads = Number(adsFee) || 0
+    const sup = Number(supervisionFee) || 0
+    const other = Number(otherFee) || 0
+    const income = parent * sessions
+    const teacherCost = teacher * sessions
+    const extras = ads + sup + other
+    const profit = income - teacherCost - extras
+    return { sessions, income, teacherCost, extras, profit, parent, teacher, ads, sup, other }
+  }, [monthlySessions, pricePerSession, teacherRate, adsFee, supervisionFee, otherFee])
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
     const fd = new FormData(form)
-    fd.set('package_id', packageId)
-    fd.set('monthly_sessions', monthlySessions)
-    fd.set('session_duration', sessionDuration)
-    fd.set('price_per_session', pricePerSession)
-    fd.set('teacher_session_rate', teacherRate)
-    fd.set('amount_due', amountDue)
     setMsg(null)
     startTransition(async () => {
-      const r = await supervisorEditStudent(fd)
-      if (r?.error) {
-        setMsg({ type: 'err', text: `فشل الحفظ: ${r.error}` })
-      } else {
-        setMsg({ type: 'ok', text: (r as any)?.message || 'تم حفظ التعديلات بنجاح ✓' })
+      try {
+        const body = {
+          student_id: student.id,
+          name: String(fd.get('name') || ''),
+          phone: String(fd.get('phone') || ''),
+          join_date: String(fd.get('join_date') || ''),
+          teacher_id: String(fd.get('teacher_id') || ''),
+          status: String(fd.get('status') || ''),
+          package_id: packageId,
+          monthly_sessions: monthlySessions,
+          session_duration: sessionDuration,
+          price_per_session: pricePerSession,
+          teacher_session_rate: teacherRate,
+          manual_due: manualDue,
+          last_session_num: String(fd.get('last_session_num') || ''),
+          orig_last_session_num: String(fd.get('orig_last_session_num') || ''),
+          ads_fee: adsFee,
+          supervision_fee: supervisionFee,
+          other_fee: otherFee,
+        }
+        const res = await fetch('/api/admin/edit-student', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        const r = await res.json().catch(() => ({}))
+        if (!res.ok || r.error) {
+          setMsg({ type: 'err', text: r.error || `فشل الحفظ (${res.status})` })
+          return
+        }
+        setMsg({ type: 'ok', text: r.message || 'تم الحفظ ✓' })
         router.refresh()
+      } catch (err: any) {
+        setMsg({ type: 'err', text: err?.message || 'فشل الاتصال بالخادم' })
       }
     })
   }
 
   return (
-    <form onSubmit={onSubmit} className="card p-4 space-y-3">
-      <input type="hidden" name="student_id" value={student.id} />
+    <form onSubmit={onSubmit} className="space-y-3">
       <input type="hidden" name="orig_last_session_num" value={student.last_session_num ?? 0} />
-      <input type="hidden" name="orig_amount_due" value={student.amount_due ?? 0} />
-
-      <div className="flex justify-between items-center text-[12px]">
-        <span className="font-bold" style={{ color: '#00513c' }}>
-          {student.code}
-        </span>
-        <span
-          className="px-2 py-0.5 rounded-full text-[11px] font-bold"
-          style={{ background: '#e8f7f0', color: '#176b52' }}
-        >
-          {student.status || '—'}
-        </span>
-      </div>
-
-      <div
-        className="rounded-xl px-3 py-2.5 text-[12px]"
-        style={{ background: '#e8f7f0', border: '1px solid #cde8dc' }}
-      >
-        <p style={{ color: '#6f7974' }}>مدة الاشتراك (تلقائي · مش محتاج تحسبها كل شهر)</p>
-        <p className="font-bold mt-0.5" style={{ color: '#00513c' }}>
-          انضم: {joinAr}
-        </p>
-        <p className="font-bold text-[14px]" style={{ color: '#176b52' }}>
-          بقاله: {tenure}
-        </p>
-      </div>
 
       {msg && (
-        <div
-          className="rounded-xl px-3 py-2.5 text-[13px] font-bold text-center"
+        <p
+          className="text-[13px] font-bold text-center rounded-xl py-2"
           style={{
-            background: msg.type === 'ok' ? '#e8f7f0' : '#fce8e8',
-            color: msg.type === 'ok' ? '#176b52' : '#ba1a1a',
+            background: msg.type === 'ok' ? '#e8f7f0' : '#ffdad6',
+            color: msg.type === 'ok' ? '#176b52' : '#93000a',
           }}
         >
           {msg.text}
-        </div>
+        </p>
       )}
 
-      <Field label="اسم الطالب">
-        <input name="name" defaultValue={student.name || ''} className={inputCls} style={inputStyle} required />
-      </Field>
-
-      <Field label="رقم الهاتف">
-        <input name="phone" defaultValue={student.phone || ''} className={inputCls} style={inputStyle} dir="ltr" />
-      </Field>
-
-      <Field label="تاريخ الانضمام">
-        <input name="join_date" type="date" defaultValue={joinDate || ''} className={inputCls} style={inputStyle} />
-        <p className="text-[10px] mt-1" style={{ color: '#6f7974' }}>
-          المدة فوق بتتحدّث لوحدها من التاريخ ده
+      <div className="card p-3 text-[12px]" style={{ background: '#e8f7f0' }}>
+        <p className="font-bold" style={{ color: '#00513c' }}>
+          {student.name} · {student.code}
         </p>
-      </Field>
+        <p style={{ color: '#6f7974' }}>
+          انضم: {joinAr} · {tenure}
+          {joinDate ? ` · ${joinDate}` : ''}
+        </p>
+      </div>
 
+      <Field label="الاسم">
+        <input name="name" defaultValue={student.name || ''} required className={inputCls} style={inputStyle} />
+      </Field>
+      <Field label="الهاتف">
+        <input name="phone" defaultValue={student.phone || ''} className={inputCls} style={inputStyle} />
+      </Field>
+      <Field label="تاريخ الانضمام">
+        <input
+          name="join_date"
+          type="date"
+          defaultValue={student.join_date ? String(student.join_date).slice(0, 10) : ''}
+          className={inputCls}
+          style={inputStyle}
+        />
+      </Field>
       <Field label="المعلم">
         <select name="teacher_id" defaultValue={student.teacher_id || ''} className={inputCls} style={inputStyle}>
-          <option value="">بدون معلم</option>
+          <option value="">— بدون معلم —</option>
           {teachers.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -188,10 +208,14 @@ export function EditStudentForm({
           ))}
         </select>
       </Field>
-
       <Field label="الباقة">
-        <select value={packageId} onChange={(e) => choosePackage(e.target.value)} className={inputCls} style={inputStyle}>
-          <option value="">— بدون باقة / يدوي —</option>
+        <select
+          value={packageId}
+          onChange={(e) => onPackageChange(e.target.value)}
+          className={inputCls}
+          style={inputStyle}
+        >
+          <option value="">— بدون باقة —</option>
           {packages.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name} · {p.sessions_count} حصة · {money(Number(p.price))} {p.currency || 'EGP'}
@@ -199,27 +223,21 @@ export function EditStudentForm({
           ))}
         </select>
         {pkg && (
-          <div
-            className="mt-2 rounded-xl px-3 py-2 text-[11px] space-y-0.5"
-            style={{ background: '#e8f7f0', border: '1px solid #cde8dc' }}
-          >
-            <p>
-              <b>سعر الباقة:</b> {money(Number(pkg.price))} {pkg.currency || 'EGP'}
-            </p>
-            <p>
-              <b>حصص:</b> {pkg.sessions_count} · <b>للحصة على الولي:</b> {money(perSession(pkg))}
-            </p>
-            <p style={{ color: '#6f7974' }}>تم ملء الحقول تحت تلقائيًا — تقدر تعدّل يدوي</p>
-          </div>
+          <p className="text-[11px] mt-1 rounded-lg px-2 py-1.5" style={{ background: '#e8f7f0', color: '#176b52' }}>
+            <b>سعر الباقة:</b> {money(Number(pkg.price))} {pkg.currency || 'EGP'} · حصص: {pkg.sessions_count} ·
+            للحصة على الولي: {money(perSession(pkg))}
+            <br />
+            تم ملء الحقول تحت تلقائيًا — تقدر تعدّل يدوي
+          </p>
         )}
       </Field>
 
       <div className="grid grid-cols-2 gap-2.5">
         <Field label="عدد حلقات الباقة">
           <input
-            name="monthly_sessions"
             type="number"
             min={0}
+            step="1"
             value={monthlySessions}
             onChange={(e) => setMonthlySessions(e.target.value)}
             className={inputCls}
@@ -228,9 +246,9 @@ export function EditStudentForm({
         </Field>
         <Field label="مدة الحلقة (دقيقة)">
           <input
-            name="session_duration"
             type="number"
             min={0}
+            step="1"
             value={sessionDuration}
             onChange={(e) => setSessionDuration(e.target.value)}
             className={inputCls}
@@ -256,10 +274,10 @@ export function EditStudentForm({
       <div className="grid grid-cols-2 gap-2.5">
         <Field label="سعر الحصة على ولي الأمر (ج)">
           <input
-            name="price_per_session"
             type="number"
             min={0}
-            step="0.5"
+            step="0.01"
+            inputMode="decimal"
             value={pricePerSession}
             onChange={(e) => setPricePerSession(e.target.value)}
             className={inputCls}
@@ -268,10 +286,10 @@ export function EditStudentForm({
         </Field>
         <Field label="سعر الحصة للمعلم (ج)">
           <input
-            name="teacher_session_rate"
             type="number"
             min={0}
-            step="0.5"
+            step="0.01"
+            inputMode="decimal"
             value={teacherRate}
             onChange={(e) => setTeacherRate(e.target.value)}
             placeholder="يُحسب منه راتب المعلم"
@@ -279,17 +297,87 @@ export function EditStudentForm({
             style={inputStyle}
           />
         </Field>
-        <Field label="المستحق الحالي (ج)">
+        <Field label="مستحق مسجّل يدويًا (ج)">
           <input
-            name="amount_due"
             type="number"
             min={0}
-            value={amountDue}
-            onChange={(e) => setAmountDue(e.target.value)}
+            step="0.01"
+            inputMode="decimal"
+            value={manualDue}
+            onChange={(e) => setManualDue(e.target.value)}
             className={inputCls}
             style={inputStyle}
           />
+          <p className="text-[10px] mt-1" style={{ color: '#6f7974' }}>
+            بيتسجل لوحده ومبيتمسحش بالمزامنة. الإجمالي الظاهر: {Number(student.amount_due ?? 0)} ج
+          </p>
         </Field>
+      </div>
+
+      <div className="rounded-2xl p-3 space-y-2" style={{ background: '#fff8e8', border: '1px solid #f0d9a8' }}>
+        <p className="text-[12px] font-bold" style={{ color: '#8a5a00' }}>
+          مصاريف إضافية (شهريًا لكل طالب)
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="إعلانات (ج)">
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={adsFee}
+              onChange={(e) => setAdsFee(e.target.value)}
+              className={inputCls}
+              style={inputStyle}
+            />
+          </Field>
+          <Field label="إشراف (ج)">
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={supervisionFee}
+              onChange={(e) => setSupervisionFee(e.target.value)}
+              className={inputCls}
+              style={inputStyle}
+            />
+          </Field>
+          <Field label="أخرى (ج)">
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={otherFee}
+              onChange={(e) => setOtherFee(e.target.value)}
+              className={inputCls}
+              style={inputStyle}
+            />
+          </Field>
+        </div>
+
+        <div
+          className="rounded-xl px-3 py-2 text-[12px] space-y-0.5"
+          style={{
+            background: profitPreview.profit >= 0 ? '#e8f7f0' : '#ffdad6',
+            color: profitPreview.profit >= 0 ? '#176b52' : '#93000a',
+          }}
+        >
+          <p>
+            دخل متوقع ({profitPreview.sessions} حصة × {money(profitPreview.parent)}):{' '}
+            <b>{money(profitPreview.income)} ج</b>
+          </p>
+          <p>
+            تكلفة معلم: <b>{money(profitPreview.teacherCost)} ج</b>
+          </p>
+          <p>
+            مصاريف إضافية: <b>{money(profitPreview.extras)} ج</b>
+          </p>
+          <p className="font-bold text-[13px] pt-1">
+            {profitPreview.profit >= 0 ? 'ربح تقريبي' : 'خسارة تقريبية'}: {money(Math.abs(profitPreview.profit))} ج
+          </p>
+        </div>
       </div>
 
       <button

@@ -67,7 +67,8 @@ export function UsersClient({
 
   const unlinkedTeachers = teachers.filter((t) => !t.profile_id)
   const linkedCount = teachers.filter((t) => t.profile_id).length
-  const activeOthers = (exceptId: string) => teachers.filter((t) => t.id !== exceptId && t.is_active !== false)
+  const activeOthers = (exceptId: string) =>
+    teachers.filter((t) => t.id !== exceptId && t.is_active !== false)
 
   return (
     <main className="px-4 space-y-4">
@@ -198,10 +199,7 @@ export function UsersClient({
                     className="mt-3 rounded-xl p-3 space-y-2"
                     style={{ background: panel.mode === 'delete' ? '#fce8e8' : '#fff8e8' }}
                   >
-                    <p
-                      className="text-[12px] font-bold"
-                      style={{ color: panel.mode === 'delete' ? '#93000a' : '#8a5a00' }}
-                    >
+                    <p className="text-[12px] font-bold" style={{ color: panel.mode === 'delete' ? '#93000a' : '#8a5a00' }}>
                       {panel.mode === 'delete'
                         ? `حذف «${t.name}» نهائيًا`
                         : `إيقاف «${t.name}» من الرواتب`}

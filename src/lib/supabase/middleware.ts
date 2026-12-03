@@ -15,8 +15,7 @@ export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://plcynebifuyklfakzjyp.supabase.co'
-  const key =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_q1Vwrqpk0VzVLKOW0R_8IA_lUNwoTvr'
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_q1Vwrqpk0VzVLKOW0R_8IA_lUNwoTvr'
 
   const pathname = request.nextUrl.pathname
   const isPublic =
@@ -25,9 +24,12 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/auth') ||
     pathname.startsWith('/evaluate') ||
     pathname.startsWith('/student') ||
-    pathname.startsWith('/portal') ||
     pathname.startsWith('/app') ||
-    pathname.startsWith('/api/student-portal')
+    pathname.startsWith('/api/student-portal') ||
+    pathname.startsWith('/api/student-courses') ||
+    pathname.startsWith('/api/course-subscribe') ||
+    pathname.startsWith('/api/cron') ||
+    pathname.startsWith('/certificate/')
 
   if (
     pathname.startsWith('/_next') ||
@@ -49,7 +51,7 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, {
               ...options,
-              maxAge: options?.maxAge ?? 60 * 60 * 24 * 30,
+              maxAge: options?.maxAge ?? ROLE_MAX_AGE,
               sameSite: 'lax',
               path: '/',
             })
@@ -58,16 +60,31 @@ export async function updateSession(request: NextRequest) {
       },
     })
 
-    const sessionPromise = supabase.auth.getSession()
-    const timeout = new Promise<{ data: { session: null } }>((resolve) =>
-      setTimeout(() => resolve({ data: { session: null } }), 1500)
-    )
-    const {
-      data: { session },
-    } = (await Promise.race([sessionPromise, timeout])) as any
-    const user = session?.user
+    let user: { id: string } | null = null
+    try {
+      const { data } = await supabase.auth.getUser()
+      user = data.user
+    } catch {
+      user = null
+    }
+    if (!user) {
+      try {
+        const { data } = await supabase.auth.getSession()
+        user = data.session?.user ?? null
+      } catch {
+        user = null
+      }
+    }
+
+    const hasAuthCookie = request.cookies
+      .getAll()
+      .some((c) => c.name.includes('auth-token') || c.name.startsWith('sb-'))
+    const roleCookie = request.cookies.get(ROLE_COOKIE)?.value || ''
 
     if (!user && !isPublic) {
+      if (hasAuthCookie || ['teacher', 'admin', 'supervisor', 'parent'].includes(roleCookie)) {
+        return supabaseResponse
+      }
       const redirectUrl = request.nextUrl.clone()
       redirectUrl.pathname = '/login'
       redirectUrl.search = ''
@@ -75,18 +92,23 @@ export async function updateSession(request: NextRequest) {
     }
 
     if (user && !isPublic) {
-      let role = request.cookies.get(ROLE_COOKIE)?.value || ''
+      let role = roleCookie
 
-      if (!role || !['admin', 'teacher', 'supervisor', 'parent'].includes(role)) {
+      const needsFreshRole =
+        !role ||
+        !['admin', 'teacher', 'supervisor', 'parent'].includes(role)
+
+      if (needsFreshRole) {
         try {
           const { data: profile } = await supabase
             .from('profiles')
             .select('role')
             .eq('id', user.id)
             .maybeSingle()
-          role = String(profile?.role || 'admin')
+          if (profile?.role) role = String(profile.role)
+          else if (!role) role = 'admin'
         } catch {
-          role = 'admin'
+          if (!role) role = 'admin'
         }
         supabaseResponse.cookies.set(ROLE_COOKIE, role, {
           maxAge: ROLE_MAX_AGE,
@@ -110,24 +132,34 @@ export async function updateSession(request: NextRequest) {
       }
 
       if (pathname.startsWith('/admin')) {
-        const supervisorAllowed =
-          pathname.startsWith('/admin/notes') ||
-          pathname.startsWith('/admin/students') ||
-          pathname.startsWith('/admin/finance') ||
-          pathname.startsWith('/admin/fixed-schedule') ||
-          pathname.startsWith('/admin/schedule') ||
-          pathname.startsWith('/admin/subscriptions-log') ||
-          pathname.startsWith('/admin/transfer') ||
-          pathname.startsWith('/admin/supervisor-eval') ||
-          pathname.startsWith('/admin/evaluations') ||
-          pathname.startsWith('/admin/reports') ||
-          pathname.startsWith('/admin/families') ||
-          pathname.startsWith('/admin/chat')
-
         if (role === 'admin') {
           // ok
-        } else if (role === 'supervisor' && supervisorAllowed) {
-          // ok
+        } else if (role === 'supervisor') {
+          const supervisorAllowed =
+            pathname.startsWith('/admin/notes') ||
+            pathname.startsWith('/admin/students') ||
+            pathname.startsWith('/admin/finance') ||
+            pathname.startsWith('/admin/fixed-schedule') ||
+            pathname.startsWith('/admin/schedule') ||
+            pathname.startsWith('/admin/subscriptions-log') ||
+            pathname.startsWith('/admin/transfer') ||
+            pathname.startsWith('/admin/supervisor-eval') ||
+            pathname.startsWith('/admin/evaluations') ||
+            pathname.startsWith('/admin/reports') ||
+            pathname.startsWith('/admin/families') ||
+            pathname.startsWith('/admin/chat') ||
+            pathname.startsWith('/admin/edit-session') ||
+            pathname.startsWith('/admin/trials') ||
+            pathname.startsWith('/admin/teacher-absences') ||
+            pathname.startsWith('/admin/today') ||
+            pathname.startsWith('/admin/session-eval') ||
+            pathname.startsWith('/admin/session-settle') ||
+            pathname.startsWith('/admin/sessions-detail') ||
+            pathname.startsWith('/admin/attended') ||
+            pathname.startsWith('/admin/certificates') ||
+            pathname.startsWith('/admin/bulk-fees')
+
+          if (!supervisorAllowed) return deny()
         } else {
           return deny()
         }
@@ -140,22 +172,12 @@ export async function updateSession(request: NextRequest) {
       if (pathname.startsWith('/supervisor') && role !== 'supervisor' && role !== 'admin') {
         return deny()
       }
-
-      if (
-        role === 'supervisor' &&
-        (pathname.startsWith('/admin/monthly') ||
-          pathname.startsWith('/admin/analytics') ||
-          pathname.startsWith('/admin/cashbox') ||
-          pathname.startsWith('/admin/users') ||
-          pathname.startsWith('/admin/payroll') ||
-          pathname === '/admin')
-      ) {
-        return deny()
-      }
     }
 
     if (!user && isPublic && request.cookies.get(ROLE_COOKIE)) {
-      supabaseResponse.cookies.set(ROLE_COOKIE, '', { maxAge: 0, path: '/' })
+      if (!hasAuthCookie) {
+        supabaseResponse.cookies.set(ROLE_COOKIE, '', { maxAge: 0, path: '/' })
+      }
     }
   } catch {
     return NextResponse.next({ request })

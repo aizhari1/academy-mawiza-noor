@@ -46,6 +46,7 @@ export async function addFixedSchedule(formData: FormData) {
   return { success: true }
 }
 
+/** إضافة عدة أيام لنفس الطالب/المعلم/الوقت دفعة واحدة */
 export async function addBulkFixedSchedule(formData: FormData) {
   const supabase = await canManageSchedule()
   if (!supabase) return { error: 'للإدارة والإشراف فقط' }

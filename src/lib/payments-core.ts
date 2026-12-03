@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { dueAfterPayment, todayKey } from './dues'
 import { normalizeMethod } from './payment-methods'
 import { computePrepaidUntil } from './prepaid'
+import { syncStudentDue } from './dues-engine'
 
 export type PaymentSource = 'admin' | 'supervisor'
 
@@ -41,6 +42,14 @@ export type ApplyPaymentInput = {
   receipt_url?: string | null
   prepaid_months?: number | null
   source: PaymentSource
+}
+
+async function clearManualDue(supabase: SupabaseClient, studentId: string) {
+  try {
+    await supabase.from('students').update({ manual_due: 0 }).eq('id', studentId)
+  } catch {
+    /* العمود مش موجود قبل migration 011 */
+  }
 }
 
 export async function applyPayment(supabase: SupabaseClient, input: ApplyPaymentInput): Promise<PaymentResult> {
@@ -82,6 +91,9 @@ export async function applyPayment(supabase: SupabaseClient, input: ApplyPayment
     notes = notes ? `${notes}\n${tag}` : tag
   }
 
+  // نظبط amount_due على المستحق الفعلي قبل ما نحسب المتبقي بعد الدفعة (الرقم المتخزّن ممكن يكون قديم)
+  await syncStudentDue(supabase, input.student_id)
+
   const clearDue = !!input.clear_due || isPrepaid
   const idem = (input.idempotency_key || '').trim() || null
 
@@ -114,6 +126,7 @@ export async function applyPayment(supabase: SupabaseClient, input: ApplyPayment
             .from('students')
             .update({ amount_due: 0, prepaid_until: prepaidUntil })
             .eq('id', input.student_id)
+          await clearManualDue(supabase, input.student_id)
         }
         return {
           success: true,
@@ -212,6 +225,7 @@ async function afterPay(
     studentPatch.prepaid_until = prepaidUntil
   }
   await supabase.from('students').update(studentPatch).eq('id', studentId)
+  await clearManualDue(supabase, studentId)
 
   await supabase.from('activity_log').insert({
     actor_id: actorId,

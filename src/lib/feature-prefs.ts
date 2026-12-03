@@ -41,6 +41,7 @@ export function saveFeaturePrefs(role: DashRole, prefs: Record<string, boolean>)
 
 export function isFeatureVisible(role: DashRole, id: string, prefs?: Record<string, boolean>): boolean {
   const p = prefs ?? loadFeaturePrefs(role)
+  // غير موجود = ظاهر افتراضيًا
   if (p[id] === undefined) return true
   return p[id] !== false
 }

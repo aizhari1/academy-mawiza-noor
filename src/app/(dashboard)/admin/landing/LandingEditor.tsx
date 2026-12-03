@@ -56,7 +56,7 @@ export default function LandingEditor({ initial }: { initial: LandingContent }) 
         <Field label="نص الزر الرئيسي">{txt('ctaPrimary')}</Field>
         <Field label="نص الزر الثاني">{txt('ctaSecondary')}</Field>
         <Field label="رقم واتساب (بصيغة دولية بدون +، مثال 201001234567)">
-          <input className="input" dir="ltr" value={c.whatsapp} onChange={(e) => set('whatsapp', e.target.value.replace(/D/g, ''))} />
+          <input className="input" dir="ltr" value={c.whatsapp} onChange={(e) => set('whatsapp', e.target.value.replace(/\D/g, ''))} />
         </Field>
         {c.heroImage && <img src={c.heroImage} alt="" className="w-full h-40 object-cover rounded-xl" />}
         <MediaUploader bucket="landing-media" accept="image/*" label={c.heroImage ? 'تغيير صورة الواجهة' : 'رفع صورة للواجهة (اختياري)'} onDone={(r) => set('heroImage', r.publicUrl || '')} />

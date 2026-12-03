@@ -1,8 +1,9 @@
-/** تنسيق الوقت بنظام 12 ساعة (ص/م) */
+/** تنسيق الوقت بنظام 12 ساعة (ص/م) — كل الواجهات */
 
 export function formatTime12(t?: string | null): string {
   if (t == null || t === '') return '—'
   const raw = String(t).trim()
+  // يدعم HH:mm أو HH:mm:ss أو ISO
   const m = raw.match(/(\d{1,2}):(\d{2})/)
   if (!m) return raw
   let h = Number(m[1])
@@ -14,6 +15,7 @@ export function formatTime12(t?: string | null): string {
   return `${h}:${min} ${period}`
 }
 
+/** للعرض جنب التاريخ */
 export function formatDateTime12(date?: string | null, time?: string | null): string {
   const d = date ? String(date).slice(0, 10) : ''
   const tm = formatTime12(time)

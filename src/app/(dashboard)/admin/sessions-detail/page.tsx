@@ -1,10 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { fetchAll } from '@/lib/dues-engine'
+import { studentSessionRate } from '@/lib/teacher-payroll'
 
 export const dynamic = 'force-dynamic'
-
-const DEFAULT_RATE = 25
 
 function monthBounds(key?: string) {
   if (!key || key === 'all') {
@@ -36,13 +36,17 @@ export default async function SessionsDetailPage({
 
   const { start, end, label, key } = monthBounds(sp.month || 'all')
 
+  const studentSelect = (withRate: boolean) =>
+    `id, code, name, teacher_id, monthly_sessions, session_duration, price_per_session${withRate ? ', teacher_session_rate' : ''}, status`
+  const loadStudents = async (withRate: boolean) =>
+    fetchAll<any>((from, to) =>
+      supabase.from('students').select(studentSelect(withRate)).order('name').order('id').range(from, to)
+    )
+  const studentsData = await loadStudents(true).catch(() => loadStudents(false))
+
   const [{ data: teachers }, { data: students }] = await Promise.all([
     supabase.from('teachers').select('id, code, name, is_active').order('name'),
-    supabase
-      .from('students')
-      .select('id, code, name, teacher_id, monthly_sessions, session_duration, price_per_session, status')
-      .order('name')
-      .limit(500),
+    Promise.resolve({ data: studentsData }),
   ])
 
   const attendance: any[] = []
@@ -54,6 +58,7 @@ export default async function SessionsDetailPage({
       .gte('session_date', start)
       .lte('session_date', end)
       .order('session_date', { ascending: false })
+      .order('id', { ascending: false })
       .range(off, off + 999)
     if (!chunk?.length) break
     attendance.push(...chunk)
@@ -64,7 +69,7 @@ export default async function SessionsDetailPage({
 
   const teacherMap = new Map((teachers ?? []).map((t) => [t.id, t]))
   const studentMap = new Map((students ?? []).map((s) => [s.id, s]))
-  const present = attendance.filter((a) => a.status === 'حاضر')
+  const present = attendance.filter((a) => a.status === 'حاضر' || a.status === 'متأخر')
   const filterTeacher = sp.teacher || 'all'
 
   type Group = {
@@ -108,7 +113,7 @@ export default async function SessionsDetailPage({
         name: st?.name || 'طالب',
         code: st?.code || '—',
         count: 0,
-        price: Number(st?.price_per_session || DEFAULT_RATE),
+        price: studentSessionRate(st as any),
         duration: Number(st?.session_duration || 30),
         packageSize: Number(st?.monthly_sessions || 0),
         dates: [],
@@ -198,16 +203,28 @@ export default async function SessionsDetailPage({
 
       <section className="px-4 mb-3 grid grid-cols-3 gap-2">
         <div className="card p-3 text-center">
-          <p className="text-[18px] font-bold" style={{ color: '#00513c' }}>{presentCount}</p>
-          <p className="text-[10px]" style={{ color: '#6f7974' }}>حضور</p>
+          <p className="text-[18px] font-bold" style={{ color: '#00513c' }}>
+            {presentCount}
+          </p>
+          <p className="text-[10px]" style={{ color: '#6f7974' }}>
+            حضور
+          </p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-[18px] font-bold" style={{ color: '#6f7974' }}>{otherCount}</p>
-          <p className="text-[10px]" style={{ color: '#6f7974' }}>غير حاضر</p>
+          <p className="text-[18px] font-bold" style={{ color: '#6f7974' }}>
+            {otherCount}
+          </p>
+          <p className="text-[10px]" style={{ color: '#6f7974' }}>
+            غير حاضر
+          </p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-[18px] font-bold" style={{ color: '#176b52' }}>{groups.length}</p>
-          <p className="text-[10px]" style={{ color: '#6f7974' }}>معلمون</p>
+          <p className="text-[18px] font-bold" style={{ color: '#176b52' }}>
+            {groups.length}
+          </p>
+          <p className="text-[10px]" style={{ color: '#6f7974' }}>
+            معلمون
+          </p>
         </div>
       </section>
 
@@ -219,13 +236,23 @@ export default async function SessionsDetailPage({
         )}
         {groups.map((g) => (
           <div key={g.teacherId} className="card overflow-hidden">
-            <Link href={`/admin/payroll/${g.teacherId}?month=${key}`} className="block p-3.5 flex justify-between" style={{ background: '#f0faf5' }}>
+            <Link
+              href={`/admin/payroll/${g.teacherId}?month=${key}`}
+              className="block p-3.5 flex justify-between"
+              style={{ background: '#f0faf5' }}
+            >
               <div>
-                <p className="text-[14px] font-bold" style={{ color: '#00513c' }}>{g.teacherName}</p>
-                <p className="text-[11px]" style={{ color: '#6f7974' }}>{g.teacherCode} · {g.students.length} طالب</p>
+                <p className="text-[14px] font-bold" style={{ color: '#00513c' }}>
+                  {g.teacherName}
+                </p>
+                <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                  {g.teacherCode} · {g.students.length} طالب
+                </p>
               </div>
               <div className="text-left">
-                <p className="text-[16px] font-bold" style={{ color: '#176b52' }}>{g.sessions} حصة</p>
+                <p className="text-[16px] font-bold" style={{ color: '#176b52' }}>
+                  {g.sessions} حصة
+                </p>
               </div>
             </Link>
             <div className="divide-y" style={{ borderColor: '#e8f5ef' }}>
@@ -238,7 +265,9 @@ export default async function SessionsDetailPage({
                         {s.code} · باقة {s.packageSize || '—'} · {s.duration}د · {s.price}ج
                       </p>
                     </div>
-                    <p className="text-[13px] font-bold" style={{ color: '#176b52' }}>{s.count} حصة</p>
+                    <p className="text-[13px] font-bold" style={{ color: '#176b52' }}>
+                      {s.count} حصة
+                    </p>
                   </div>
                   <p className="text-[10px] mt-1 leading-relaxed" style={{ color: '#6f7974' }}>
                     {s.dates.slice(0, 12).join(' · ')}

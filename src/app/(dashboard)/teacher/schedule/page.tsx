@@ -32,6 +32,7 @@ export default async function TeacherSchedulePage() {
     entries = data ?? []
   }
 
+  // اليوم بتوقيت القاهرة — لو الجمعة تظهر مواعيد الجمعة تلقائي
   const cairoNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Africa/Cairo' }))
   const todayDow = cairoNow.getDay()
   const todayStr = new Intl.DateTimeFormat('en-CA', {
@@ -41,6 +42,7 @@ export default async function TeacherSchedulePage() {
     day: '2-digit',
   }).format(new Date())
 
+  // مواعيد اليوم فقط (أسبوعي بنفس يوم الأسبوع أو بتاريخ اليوم)
   const todaySessions = entries.filter((e) => {
     if (e.session_date && String(e.session_date).slice(0, 10) === todayStr) return true
     if (e.day_of_week != null && Number(e.day_of_week) === todayDow) {
@@ -163,7 +165,8 @@ export default async function TeacherSchedulePage() {
                   {DAYS[d]}
                   {d === todayDow ? ' · اليوم' : ''}
                   <span className="font-normal text-[11px]" style={{ color: '#6f7974' }}>
-                    {' '}({list.length} حصة)
+                    {' '}
+                    ({list.length} حصة)
                   </span>
                 </h3>
                 <div className="space-y-2">

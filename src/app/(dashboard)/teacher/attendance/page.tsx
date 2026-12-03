@@ -44,6 +44,7 @@ export default async function TeacherAttendancePage() {
       .order('created_at', { ascending: true })
       .limit(1000)
     const asc = data ?? []
+    // ترقيم حصص المعلم ورا بعض من أول الشهر (أو من بعد التسوية) — مش مربوط بباقة الطالب
     let k = 0
     for (const r of asc) {
       if (r.status === 'حاضر' || r.status === 'متأخر') ordinal.set(r.id, ++k)
@@ -76,9 +77,14 @@ export default async function TeacherAttendancePage() {
                   {r.session_date}
                   {ordinal.get(r.id) ? ` · حصة ${ordinal.get(r.id)} هذا الشهر` : ''}
                   {r.session_duration ? ` · ${r.session_duration} د` : ''}
+                  {r.score_new !== null && r.score_new !== undefined ? ` · حفظ ${r.score_new}/10` : ''}
+                  {r.score_recent !== null && r.score_recent !== undefined ? ` · قريب ${r.score_recent}/10` : ''}
+                  {r.score_far !== null && r.score_far !== undefined ? ` · بعيد ${r.score_far}/10` : ''}
                 </p>
               </div>
-              <span className={r.status === 'حاضر' ? 'badge-ok' : 'badge-err'}>{r.status}</span>
+              <div className="flex flex-col items-end gap-1">
+                <span className={r.status === 'حاضر' ? 'badge-ok' : 'badge-err'}>{r.status}</span>
+              </div>
             </div>
             <SessionActions
               id={r.id}

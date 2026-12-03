@@ -10,6 +10,7 @@ const INTERACT = ['ممتاز', 'جيد', 'ضعيف']
 const REC = ['', 'اشترك', 'لم يشترك']
 const clean = (v: unknown, n = 300) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
 
+/** تقرير الحصة التجريبية (زي القديم): مرة واحدة لكل تجربة، والنتيجة تحدد المحاسبة */
 export async function submitTrialReport(
   studentId: string,
   d: { attendance: string; interaction: string; level: string; suitability: string; recommendation: string; notes: string }
@@ -26,6 +27,7 @@ export async function submitTrialReport(
   const interaction = INTERACT.includes(d.interaction) ? d.interaction : 'جيد'
   const rec = REC.includes(d.recommendation) ? d.recommendation : ''
 
+  // الملكية والحالة بيتأكدوا بالسيرفر (طالب تجريبي ومعلمه هو نفس المعلم)
   const sb = serviceClient()
   const { data: st } = await sb.from('students').select('id, code, name, teacher_id, status, notes').eq('id', studentId).maybeSingle()
   if (!st || String(st.status) !== 'تجريبي') return { success: false, message: 'الطالب مش في قائمة التجريبي' }
@@ -47,15 +49,18 @@ export async function submitTrialReport(
   })
   if (error) return { success: false, message: 'تعذر حفظ التقرير: ' + error.message }
 
+  // لم يشترك → يتشال من قائمة التجريبي (بنحوّله لمنسحب بدل الحذف عشان السجل يفضل محفوظ)
   if (result === 'لم يشترك') {
     await sb.from('students').update({ status: 'منسحب' }).eq('id', studentId)
   }
+  // اشترك وحضر → الحصة بتتحسب للمعلم (حصة حاضر في سجله)
   if (result === 'اشترك') {
     await sb.from('attendance').insert({
       student_id: studentId, teacher_id: teacher.id, session_date: todayKey(), status: 'حاضر', notes: 'حصة تجريبية — اشترك الطالب',
     })
   }
 
+  // نسخة للإدارة في الملاحظات (زي القديم)
   const text =
     `📝 تقرير حصة تجريبية — الطالب: ${st.name} | الحضور: ${attendance}` +
     (details.interaction ? ` | التفاعل: ${details.interaction}` : '') +

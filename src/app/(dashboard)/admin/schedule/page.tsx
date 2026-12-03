@@ -7,8 +7,7 @@ export const dynamic = 'force-dynamic'
 const PAGE_SIZE = 50
 
 function monthBounds(key?: string) {
-  if (!key || key === 'all')
-    return { start: null as string | null, end: null as string | null, label: 'كل الشهور', key: 'all' }
+  if (!key || key === 'all') return { start: null as string | null, end: null as string | null, label: 'كل الشهور', key: 'all' }
   const y = Number(key.slice(0, 4))
   const m = Number(key.slice(5, 7))
   const start = `${y}-${String(m).padStart(2, '0')}-01`
@@ -37,9 +36,7 @@ export default async function AttendanceArchivePage({
 
   let listQ = supabase
     .from('attendance')
-    .select('id, session_date, status, notes, session_num, students(name, code), teachers(name)', {
-      count: 'exact',
-    })
+    .select('id, session_date, status, notes, session_num, students(name, code), teachers(name)', { count: 'exact' })
     .order('session_date', { ascending: false })
     .order('created_at', { ascending: false })
 

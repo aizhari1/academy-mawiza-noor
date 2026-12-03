@@ -25,9 +25,7 @@ function monthBounds(year: number, month: number) {
 export default async function MonthlySummaryPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const sp = await searchParams
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const { data: profile } = await supabase.from('profiles').select('role, full_name').eq('id', user.id).single()
@@ -49,48 +47,16 @@ export default async function MonthlySummaryPage({ searchParams }: { searchParam
     { count: newStudents },
   ] = await Promise.all([
     fetchAll<any>((from, to) =>
-      supabase
-        .from('payments')
-        .select('id, amount, payment_date, student_id, method')
-        .gte('payment_date', start)
-        .lte('payment_date', end)
-        .order('id')
-        .range(from, to)
+      supabase.from('payments').select('id, amount, payment_date, student_id, method').gte('payment_date', start).lte('payment_date', end).order('id').range(from, to)
     ).then((data) => ({ data })),
     fetchAll<any>((from, to) =>
-      supabase
-        .from('attendance')
-        .select('id, teacher_id, student_id, session_date, status, session_num')
-        .gte('session_date', start)
-        .lte('session_date', end)
-        .order('id')
-        .range(from, to)
+      supabase.from('attendance').select('id, teacher_id, student_id, session_date, status, session_num').gte('session_date', start).lte('session_date', end).order('id').range(from, to)
     ).then((data) => ({ data })),
     supabase.from('teachers').select('id, name, code, is_active'),
-    supabase
-      .from('activity_log')
-      .select('details, created_at')
-      .eq('action', 'cash_expense')
-      .gte('created_at', start)
-      .lte('created_at', end + 'T23:59:59'),
-    supabase
-      .from('activity_log')
-      .select('details, created_at')
-      .eq('action', 'parent_evaluation')
-      .gte('created_at', start)
-      .lte('created_at', end + 'T23:59:59'),
-    supabase
-      .from('activity_log')
-      .select('details, created_at')
-      .eq('action', 'teacher_evaluation')
-      .gte('created_at', start)
-      .lte('created_at', end + 'T23:59:59'),
-    supabase
-      .from('activity_log')
-      .select('details, created_at')
-      .eq('action', 'supervisor_evaluation')
-      .gte('created_at', start)
-      .lte('created_at', end + 'T23:59:59'),
+    supabase.from('activity_log').select('details, created_at').eq('action', 'cash_expense').gte('created_at', start).lte('created_at', end + 'T23:59:59'),
+    supabase.from('activity_log').select('details, created_at').eq('action', 'parent_evaluation').gte('created_at', start).lte('created_at', end + 'T23:59:59'),
+    supabase.from('activity_log').select('details, created_at').eq('action', 'teacher_evaluation').gte('created_at', start).lte('created_at', end + 'T23:59:59'),
+    supabase.from('activity_log').select('details, created_at').eq('action', 'supervisor_evaluation').gte('created_at', start).lte('created_at', end + 'T23:59:59'),
     supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'نشط'),
     supabase.from('students').select('*', { count: 'exact', head: true }).gte('join_date', start).lte('join_date', end),
   ])
@@ -120,9 +86,7 @@ export default async function MonthlySummaryPage({ searchParams }: { searchParam
 
   function avgRating(rows: any[] | null) {
     if (!rows?.length) return null
-    const nums = rows
-      .map((r) => Number((r.details as any)?.rating || (r.details as any)?.score || 0))
-      .filter((n) => n > 0)
+    const nums = rows.map((r) => Number((r.details as any)?.rating || (r.details as any)?.score || 0)).filter((n) => n > 0)
     if (!nums.length) return null
     return (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1)
   }
@@ -137,195 +101,104 @@ export default async function MonthlySummaryPage({ searchParams }: { searchParam
           <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
         </Link>
         <div className="flex-1">
-          <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>
-            الملخص الشهري
-          </h1>
-          <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            للإدارة فقط — اختر أي شهر
-          </p>
+          <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>الملخص الشهري</h1>
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>للإدارة فقط — اختر أي شهر</p>
         </div>
       </header>
 
       <div className="px-4 mb-3">
         <MonthPicker current={key} />
-        <p className="text-center text-[14px] font-bold mt-2" style={{ color: '#00513c' }}>
-          {label}
-        </p>
+        <p className="text-center text-[14px] font-bold mt-2" style={{ color: '#00513c' }}>{label}</p>
       </div>
 
       <section className="px-4 mb-4">
-        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>
-          المالية
-        </h2>
+        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>المالية</h2>
         <div className="grid grid-cols-2 gap-2.5">
           <div className="card p-3.5">
-            <p className="text-[11px]" style={{ color: '#6f7974' }}>
-              دخل (محصّل)
-            </p>
-            <p className="text-[20px] font-bold" style={{ color: '#176b52' }}>
-              {income.toLocaleString('ar-EG')}
-            </p>
-            <p className="text-[10px]" style={{ color: '#6f7974' }}>
-              {payments?.length ?? 0} دفعة
-            </p>
+            <p className="text-[11px]" style={{ color: '#6f7974' }}>دخل (محصّل)</p>
+            <p className="text-[20px] font-bold" style={{ color: '#176b52' }}>{income.toLocaleString('ar-EG')}</p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>{payments?.length ?? 0} دفعة</p>
           </div>
           <div className="card p-3.5">
-            <p className="text-[11px]" style={{ color: '#6f7974' }}>
-              مصروفات
-            </p>
-            <p className="text-[20px] font-bold" style={{ color: '#ba1a1a' }}>
-              {expenseTotal.toLocaleString('ar-EG')}
-            </p>
+            <p className="text-[11px]" style={{ color: '#6f7974' }}>مصروفات</p>
+            <p className="text-[20px] font-bold" style={{ color: '#ba1a1a' }}>{expenseTotal.toLocaleString('ar-EG')}</p>
           </div>
           <div className="card p-3.5">
-            <p className="text-[11px]" style={{ color: '#6f7974' }}>
-              مستحقات المعلمين
-            </p>
-            <p className="text-[20px] font-bold" style={{ color: '#755b1b' }}>
-              {payrollTotal.toLocaleString('ar-EG')}
-            </p>
-            <p className="text-[10px]" style={{ color: '#6f7974' }}>
-              {payrollRows.length} معلم
-            </p>
+            <p className="text-[11px]" style={{ color: '#6f7974' }}>مستحقات المعلمين</p>
+            <p className="text-[20px] font-bold" style={{ color: '#755b1b' }}>{payrollTotal.toLocaleString('ar-EG')}</p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>{payrollRows.length} معلم</p>
           </div>
           <div className="card p-3.5">
-            <p className="text-[11px]" style={{ color: '#6f7974' }}>
-              صافي تقديري
-            </p>
-            <p className="text-[20px] font-bold" style={{ color: net >= 0 ? '#176b52' : '#ba1a1a' }}>
-              {net.toLocaleString('ar-EG')}
-            </p>
+            <p className="text-[11px]" style={{ color: '#6f7974' }}>صافي تقديري</p>
+            <p className="text-[20px] font-bold" style={{ color: net >= 0 ? '#176b52' : '#ba1a1a' }}>{net.toLocaleString('ar-EG')}</p>
           </div>
         </div>
       </section>
 
       <section className="px-4 mb-4">
-        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>
-          الحصص والحضور
-        </h2>
+        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>الحصص والحضور</h2>
         <div className="grid grid-cols-3 gap-2">
           <div className="card p-3 text-center">
-            <p className="text-[18px] font-bold" style={{ color: '#176b52' }}>
-              {sessionsCount}
-            </p>
-            <p className="text-[10px]" style={{ color: '#6f7974' }}>
-              حصة منفذة
-            </p>
+            <p className="text-[18px] font-bold" style={{ color: '#176b52' }}>{sessionsCount}</p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>حصة منفذة</p>
           </div>
           <div className="card p-3 text-center">
-            <p className="text-[18px] font-bold" style={{ color: '#ba1a1a' }}>
-              {absent.length}
-            </p>
-            <p className="text-[10px]" style={{ color: '#6f7974' }}>
-              غياب
-            </p>
+            <p className="text-[18px] font-bold" style={{ color: '#ba1a1a' }}>{absent.length}</p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>غياب</p>
           </div>
           <div className="card p-3 text-center">
-            <p className="text-[18px] font-bold" style={{ color: '#3d665a' }}>
-              {attendance?.length ?? 0}
-            </p>
-            <p className="text-[10px]" style={{ color: '#6f7974' }}>
-              إجمالي سجلات
-            </p>
+            <p className="text-[18px] font-bold" style={{ color: '#3d665a' }}>{attendance?.length ?? 0}</p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>إجمالي سجلات</p>
           </div>
         </div>
       </section>
 
       <section className="px-4 mb-4">
-        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>
-          الطلاب
-        </h2>
+        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>الطلاب</h2>
         <div className="grid grid-cols-2 gap-2">
           <div className="card p-3 text-center">
-            <p className="text-[18px] font-bold" style={{ color: '#176b52' }}>
-              {activeStudents ?? 0}
-            </p>
-            <p className="text-[10px]" style={{ color: '#6f7974' }}>
-              نشط حالياً
-            </p>
+            <p className="text-[18px] font-bold" style={{ color: '#176b52' }}>{activeStudents ?? 0}</p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>نشط حالياً</p>
           </div>
           <div className="card p-3 text-center">
-            <p className="text-[18px] font-bold" style={{ color: '#3d665a' }}>
-              {newStudents ?? 0}
-            </p>
-            <p className="text-[10px]" style={{ color: '#6f7974' }}>
-              انضموا في الشهر
-            </p>
+            <p className="text-[18px] font-bold" style={{ color: '#3d665a' }}>{newStudents ?? 0}</p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>انضموا في الشهر</p>
           </div>
         </div>
       </section>
 
       <section className="px-4 mb-4">
-        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>
-          التقييمات والتحليلات
-        </h2>
+        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>التقييمات والتحليلات</h2>
         <div className="card">
           <div className="p-3.5 flex justify-between items-center border-b" style={{ borderColor: 'rgba(18,61,50,0.06)' }}>
-            <div>
-              <p className="text-[13px] font-bold">أولياء الأمور</p>
-              <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                {parentEvals?.length ?? 0} تقييم
-              </p>
-            </div>
-            <p className="text-[18px] font-bold" style={{ color: '#c5a45d' }}>
-              {parentAvg ?? '—'}
-            </p>
+            <div><p className="text-[13px] font-bold">أولياء الأمور</p><p className="text-[11px]" style={{ color: '#6f7974' }}>{parentEvals?.length ?? 0} تقييم</p></div>
+            <p className="text-[18px] font-bold" style={{ color: '#c5a45d' }}>{parentAvg ?? '—'}</p>
           </div>
           <div className="p-3.5 flex justify-between items-center border-b" style={{ borderColor: 'rgba(18,61,50,0.06)' }}>
-            <div>
-              <p className="text-[13px] font-bold">تقييم المعلمين</p>
-              <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                {teacherEvals?.length ?? 0} تقييم
-              </p>
-            </div>
-            <p className="text-[18px] font-bold" style={{ color: '#c5a45d' }}>
-              {teacherAvg ?? '—'}
-            </p>
+            <div><p className="text-[13px] font-bold">تقييم المعلمين</p><p className="text-[11px]" style={{ color: '#6f7974' }}>{teacherEvals?.length ?? 0} تقييم</p></div>
+            <p className="text-[18px] font-bold" style={{ color: '#c5a45d' }}>{teacherAvg ?? '—'}</p>
           </div>
           <div className="p-3.5 flex justify-between items-center">
-            <div>
-              <p className="text-[13px] font-bold">تقييم الإشراف</p>
-              <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                {supEvals?.length ?? 0} تقييم
-              </p>
-            </div>
-            <p className="text-[18px] font-bold" style={{ color: '#c5a45d' }}>
-              {supAvg ?? '—'}
-            </p>
+            <div><p className="text-[13px] font-bold">تقييم الإشراف</p><p className="text-[11px]" style={{ color: '#6f7974' }}>{supEvals?.length ?? 0} تقييم</p></div>
+            <p className="text-[18px] font-bold" style={{ color: '#c5a45d' }}>{supAvg ?? '—'}</p>
           </div>
         </div>
       </section>
 
       <section className="px-4 mb-4">
         <div className="flex justify-between items-center mb-2">
-          <h2 className="text-[13px] font-bold" style={{ color: '#3f4944' }}>
-            مستحقات المعلمين — {label}
-          </h2>
-          <Link href="/admin/payroll" className="text-[11px] font-semibold" style={{ color: '#176b52' }}>
-            المسير ←
-          </Link>
+          <h2 className="text-[13px] font-bold" style={{ color: '#3f4944' }}>مستحقات المعلمين — {label}</h2>
+          <Link href="/admin/payroll" className="text-[11px] font-semibold" style={{ color: '#176b52' }}>المسير ←</Link>
         </div>
         <div className="card overflow-hidden">
-          {payrollRows.length === 0 && (
-            <p className="p-4 text-center text-[12px]" style={{ color: '#6f7974' }}>
-              لا حصص مسجّلة في هذا الشهر
-            </p>
-          )}
+          {payrollRows.length === 0 && <p className="p-4 text-center text-[12px]" style={{ color: '#6f7974' }}>لا حصص مسجّلة في هذا الشهر</p>}
           {payrollRows.slice(0, 20).map((r) => (
-            <div
-              key={r.id}
-              className="px-3.5 py-2.5 flex justify-between border-b last:border-0"
-              style={{ borderColor: 'rgba(18,61,50,0.06)' }}
-            >
+            <div key={r.id} className="px-3.5 py-2.5 flex justify-between border-b last:border-0" style={{ borderColor: 'rgba(18,61,50,0.06)' }}>
               <div>
                 <p className="text-[13px] font-bold">{r.name}</p>
-                <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                  {r.sessions} حصة · {r.rateParts} ج
-                </p>
+                <p className="text-[11px]" style={{ color: '#6f7974' }}>{r.sessions} حصة · {r.rateParts} ج</p>
               </div>
-              <p className="text-[14px] font-bold" style={{ color: '#755b1b' }}>
-                {r.due.toLocaleString('ar-EG')}
-              </p>
+              <p className="text-[14px] font-bold" style={{ color: '#755b1b' }}>{r.due.toLocaleString('ar-EG')}</p>
             </div>
           ))}
         </div>

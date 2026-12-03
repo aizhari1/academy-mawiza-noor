@@ -1,9 +1,11 @@
 import { currentMonthKey } from '@/lib/dues'
 import { fetchAll } from '@/lib/dues-engine'
+import { fetchPresentAttendance, studentSessionRate } from '@/lib/teacher-payroll'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { PayrollActions } from './PayrollActions'
+import { SupervisorPayrollSection } from './SupervisorPayrollSection'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,7 +31,7 @@ function monthBounds(key?: string) {
 export default async function PayrollPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>
+  searchParams: Promise<{ month?: string; q?: string; pay?: string; tab?: string }>
 }) {
   try {
     const sp = await searchParams
@@ -41,30 +43,20 @@ export default async function PayrollPage({
     } = await supabase.auth.getUser()
     if (!user) redirect('/login')
 
+    const tab = sp.tab === 'supervisors' ? 'supervisors' : 'teachers'
+
     const { data: teachers } = await supabase
       .from('teachers')
       .select('id, code, name, rate_percent, is_active')
       .eq('is_active', true)
       .order('name')
 
-    const attendance: any[] = []
-    let off = 0
-    while (true) {
-      const { data: chunk, error: attErr } = await supabase
-        .from('attendance')
-        .select('id, teacher_id, student_id, status, session_date, students(price_per_session)')
-        .gte('session_date', monthStart)
-        .lte('session_date', monthEnd)
-        .in('status', ['حاضر', 'متأخر'])
-        .order('session_date', { ascending: true })
-        .order('id', { ascending: true })
-        .range(off, off + 999)
-      if (attErr) throw new Error(attErr.message)
-      if (!chunk?.length) break
-      attendance.push(...chunk)
-      if (chunk.length < 1000) break
-      off += 1000
-    }
+    const attendance = await fetchPresentAttendance(supabase, {
+      start: monthStart,
+      end: monthEnd,
+      columns: 'id, teacher_id, student_id, status, session_date',
+      studentCols: 'price_per_session',
+    })
 
     const { data: rateLogs } = await supabase
       .from('activity_log')
@@ -84,9 +76,7 @@ export default async function PayrollPage({
       if (!a.teacher_id) continue
       if (!byTeacher[a.teacher_id]) byTeacher[a.teacher_id] = { sessions: 0, salary: 0, rates: {} }
       const st = a.students as any
-      let rate = Number(st?.price_per_session || 0)
-      if (rate <= 0) rate = teacherDefaultRate[a.teacher_id] || DEFAULT_SESSION_RATE
-      if (rate < DEFAULT_SESSION_RATE) rate = DEFAULT_SESSION_RATE
+      const rate = studentSessionRate(st, teacherDefaultRate[a.teacher_id])
       byTeacher[a.teacher_id].sessions += 1
       byTeacher[a.teacher_id].salary += rate
       byTeacher[a.teacher_id].rates[rate] = (byTeacher[a.teacher_id].rates[rate] || 0) + 1
@@ -111,7 +101,9 @@ export default async function PayrollPage({
       else if (d?.teacher_name) settledByName[d.teacher_name] = (settledByName[d.teacher_name] || 0) + amt
     }
 
-    const rows = (teachers ?? [])
+    const qText = String(sp.q || '').trim().toLowerCase()
+    const payFilter = ['paid', 'unpaid', 'partial'].includes(String(sp.pay)) ? String(sp.pay) : ''
+    const allRows = (teachers ?? [])
       .map((t) => {
         const agg = byTeacher[t.id] || { sessions: 0, salary: 0, rates: {} }
         const defaultRate = teacherDefaultRate[t.id] ?? DEFAULT_SESSION_RATE
@@ -132,167 +124,202 @@ export default async function PayrollPage({
           salary: agg.salary,
           settled,
           remaining,
+          payState: (agg.salary <= 0 ? 'none' : remaining <= 0.5 ? 'paid' : settled > 0 ? 'partial' : 'unpaid') as 'none' | 'paid' | 'partial' | 'unpaid',
         }
       })
       .sort((a, b) => b.salary - a.salary)
+    const rows = allRows.filter((r) =>
+      (!qText || r.name.toLowerCase().includes(qText) || String(r.code || '').toLowerCase().includes(qText)) &&
+      (!payFilter || r.payState === payFilter)
+    )
 
-    const totalSalary = rows.reduce((s, r) => s + r.salary, 0)
-    const totalSessions = rows.reduce((s, r) => s + r.sessions, 0)
-    const totalSettled = rows.reduce((s, r) => s + r.settled, 0)
+    const totalSalary = allRows.reduce((s, r) => s + r.salary, 0)
+    const totalSessions = allRows.reduce((s, r) => s + r.sessions, 0)
+    const totalSettled = allRows.reduce((s, r) => s + r.settled, 0)
+    const totalRemaining = allRows.reduce((s, r) => s + r.remaining, 0)
 
-    const months: string[] = [currentMonthKey()]
-    const base = new Date()
-    for (let i = 1; i < 8; i++) {
-      const d = new Date(base.getFullYear(), base.getMonth() - i, 1)
-      months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
-    }
-    months.push('all')
+    const prevKey =
+      key === 'all'
+        ? currentMonthKey()
+        : (() => {
+            const y = Number(key.slice(0, 4))
+            const m = Number(key.slice(5, 7))
+            const d = m === 1 ? new Date(y - 1, 11, 1) : new Date(y, m - 2, 1)
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+          })()
+    const nextKey =
+      key === 'all'
+        ? currentMonthKey()
+        : (() => {
+            const y = Number(key.slice(0, 4))
+            const m = Number(key.slice(5, 7))
+            const d = m === 12 ? new Date(y + 1, 0, 1) : new Date(y, m, 1)
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+          })()
 
     return (
-      <div className="min-h-dvh max-w-lg mx-auto pb-28" style={{ background: '#eefdf6' }}>
-        <header className="px-4 py-3 flex items-center gap-3">
-          <a href="/admin" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
-            <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
-          </a>
+      <div className="space-y-4 pb-8">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="text-[16px] font-bold">الرواتب بعدد الحصص</h1>
-            <p className="text-[11px]" style={{ color: '#6f7974' }}>
-              {label} · ادخل على المعلم للتسوية وPDF
+            <h1 className="text-[18px] font-bold" style={{ color: '#00513c' }}>
+              {tab === 'supervisors' ? 'رواتب الإشراف' : 'رواتب المعلمين'}
+            </h1>
+            <p className="text-[12px]" style={{ color: '#6f7974' }}>
+              {tab === 'supervisors'
+                ? `${label} · يحسب من عدد الطلاب اللي دفعوا × السعر`
+                : `${label} · يحسب من سعر حصة المعلم`}
             </p>
           </div>
-        </header>
-
-        <div className="px-4 mb-3 flex gap-2 overflow-x-auto pb-1">
-          {months.map((m) => (
-            <a
-              key={m}
-              href={`/admin/payroll?month=${m}`}
-              className="shrink-0 px-3 py-1.5 rounded-full text-[12px] font-semibold"
-              style={{
-                background: m === key ? '#176b52' : '#fff',
-                color: m === key ? '#fff' : '#3f4944',
-                border: '1px solid #cde8dc',
-              }}
-            >
-              {m === 'all' ? 'الكل' : m}
-            </a>
-          ))}
+          <Link href="/admin" className="text-[12px] font-bold" style={{ color: '#176b52' }}>
+            رجوع
+          </Link>
         </div>
 
-        <main className="px-4">
-          <div className="card p-4 mb-4">
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div>
-                <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                  الحصص
-                </p>
-                <p className="text-[20px] font-bold" style={{ color: '#00513c' }}>
-                  {totalSessions}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                  إجمالي الرواتب
-                </p>
-                <p className="text-[20px] font-bold" style={{ color: '#176b52' }}>
-                  {totalSalary.toLocaleString('ar-EG')}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                  تم صرفه
-                </p>
-                <p className="text-[20px] font-bold">
-                  {totalSettled.toLocaleString('ar-EG')}
-                </p>
-              </div>
-            </div>
+        <div className="flex items-center justify-between gap-2 text-[12px] font-bold">
+          <Link href={`/admin/payroll?month=${prevKey}&tab=${tab}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}${payFilter ? `&pay=${payFilter}` : ''}`} style={{ color: '#176b52' }}>
+            ← السابق
+          </Link>
+          <Link href={`/admin/payroll?month=${nextKey}&tab=${tab}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}${payFilter ? `&pay=${payFilter}` : ''}`} style={{ color: '#176b52' }}>
+            التالي →
+          </Link>
+        </div>
+
+        <div className="flex gap-2">
+          <Link
+            href={`/admin/payroll?month=${key}`}
+            className="flex-1 text-center py-2.5 rounded-xl text-[13px] font-bold"
+            style={tab === 'teachers' ? { background: '#176b52', color: '#fff' } : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }}
+          >
+            معلمين
+          </Link>
+          <Link
+            href={`/admin/payroll?month=${key}&tab=supervisors`}
+            className="flex-1 text-center py-2.5 rounded-xl text-[13px] font-bold"
+            style={tab === 'supervisors' ? { background: '#176b52', color: '#fff' } : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }}
+          >
+            مشرفين
+          </Link>
+        </div>
+
+        {tab === 'supervisors' ? (
+          <SupervisorPayrollSection
+            monthStart={monthStart}
+            monthEnd={monthEnd}
+            monthKey={key}
+            monthLabel={label}
+          />
+        ) : (
+        <>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-2xl p-3 text-white" style={{ background: 'linear-gradient(135deg,#00513c,#176b52)' }}>
+            <p className="text-[11px] opacity-80">إجمالي الرواتب</p>
+            <p className="text-[20px] font-bold">{Math.round(totalSalary).toLocaleString('en-US')} ج</p>
+            <p className="text-[10px] opacity-80">{totalSessions} حصة</p>
           </div>
+          <div className="rounded-2xl p-3 bg-white shadow-sm">
+            <p className="text-[11px]" style={{ color: '#6f7974' }}>
+              المتبقي للصرف
+            </p>
+            <p className="text-[20px] font-bold" style={{ color: '#ba1a1a' }}>
+              {Math.round(totalRemaining).toLocaleString('en-US')} ج
+            </p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>
+              صُرف {Math.round(totalSettled).toLocaleString('en-US')} ج
+            </p>
+          </div>
+        </div>
 
-          <div className="space-y-3">
-            {rows.map((r) => (
-              <div key={r.id} className="card p-4">
-                <a href={`/admin/payroll/${r.id}?month=${key}`} className="block active:opacity-80">
-                  <div className="flex justify-between items-start mb-2">
-                    <div>
-                      <p className="font-bold text-[14px]" style={{ color: '#00513c' }}>
-                        {r.name}
-                        <span
-                          className="material-symbols-outlined text-[16px] align-middle mr-1"
-                          style={{ color: '#176b52' }}
-                        >
-                          chevron_left
-                        </span>
-                      </p>
-                      <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                        {r.code}
-                        {r.multiRate ? ' · أسعار متعددة' : ''}
-                      </p>
-                    </div>
-                    <div className="text-left">
-                      <p className="text-[16px] font-bold" style={{ color: '#176b52' }}>
-                        {r.salary.toLocaleString('ar-EG')}
-                      </p>
-                      <p className="text-[10px]" style={{ color: '#6f7974' }}>
-                        المتبقي {r.remaining.toLocaleString('ar-EG')}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-[12px] mb-2">
-                    <div className="rounded-lg p-2 text-center" style={{ background: '#e8f7f0' }}>
-                      <p style={{ color: '#6f7974' }}>حصص</p>
-                      <p className="font-bold">{r.sessions}</p>
-                    </div>
-                    <div className="rounded-lg p-2 text-center col-span-2" style={{ background: '#e8f7f0' }}>
-                      <p style={{ color: '#6f7974' }}>تفاصيل السعر</p>
-                      <p className="font-bold text-[11px]">{r.rateParts} ج</p>
-                    </div>
-                  </div>
-                </a>
-
-                <a
-                  href={`/admin/payroll/${r.id}?month=${key}`}
-                  className="block w-full text-center py-2.5 rounded-xl text-white font-bold text-[13px] mb-2"
-                  style={{ background: '#25D366' }}
-                >
-                  واتساب · PDF · تفاصيل الحصص
-                </a>
-
-                <PayrollActions
-                  teacherId={r.id}
-                  teacherName={r.name}
-                  sessionRate={r.sessionRate}
-                  academyRate={r.academyRate}
-                  remaining={r.remaining}
-                  month={key === 'all' ? undefined : key}
-                />
-              </div>
+        <form method="get" className="space-y-2">
+          <input type="hidden" name="month" value={key} />
+          <input
+            name="q"
+            defaultValue={sp.q || ''}
+            placeholder="ابحث باسم المعلم أو كوده"
+            className="w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white"
+            style={{ borderColor: '#cde8dc' }}
+          />
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {([['', 'الكل'], ['paid', 'قبض'], ['partial', 'قبض جزء'], ['unpaid', 'لم يقبض']] as const).map(([v, l]) => (
+              <button
+                key={v || 'all'}
+                type="submit"
+                name="pay"
+                value={v}
+                className="px-3 py-1.5 rounded-full text-[12px] font-bold whitespace-nowrap"
+                style={payFilter === v ? { background: '#176b52', color: '#fff' } : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }}
+              >
+                {l}
+              </button>
             ))}
-            {rows.length === 0 && (
-              <p className="card p-6 text-center text-[13px]" style={{ color: '#6f7974' }}>
-                مفيش معلمين نشطين
-              </p>
-            )}
           </div>
-        </main>
+        </form>
+
+        <div className="space-y-2">
+          {rows.map((r) => (
+            <div key={r.id} className="rounded-2xl bg-white p-3 shadow-sm space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <Link href={`/admin/payroll/${r.id}?month=${key}`} className="font-bold text-[14px]" style={{ color: '#00513c' }}>
+                    {r.name}
+                  </Link>
+                  <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                    {r.code} · {r.sessions} حصة · {r.rateParts}
+                    {r.multiRate ? ' (أسعار متعددة)' : ''}
+                  </p>
+                </div>
+                <div className="text-left shrink-0">
+                  <p className="font-bold text-[15px]" style={{ color: '#176b52' }}>
+                    {Math.round(r.salary).toLocaleString('en-US')} ج
+                  </p>
+                  {r.payState !== 'none' && (
+                    <span
+                      className="inline-block text-[10px] font-bold rounded-full px-2 py-0.5 mb-0.5"
+                      style={
+                        r.payState === 'paid'
+                          ? { background: '#e8f7f0', color: '#176b52' }
+                          : r.payState === 'partial'
+                            ? { background: '#fff4d6', color: '#755b1b' }
+                            : { background: '#ffdad6', color: '#93000a' }
+                      }
+                    >
+                      {r.payState === 'paid' ? 'تم القبض ✓' : r.payState === 'partial' ? 'قبض جزء' : 'لم يقبض'}
+                    </span>
+                  )}
+                  {r.settled > 0 && (
+                    <p className="text-[10px]" style={{ color: '#6f7974' }}>
+                      صُرف {Math.round(r.settled).toLocaleString('en-US')} · متبقي{' '}
+                      {Math.round(r.remaining).toLocaleString('en-US')}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <PayrollActions
+                teacherId={r.id}
+                teacherName={r.name}
+                month={key === 'all' ? currentMonthKey() : key}
+                remaining={r.remaining}
+              />
+            </div>
+          ))}
+          {rows.length === 0 && (
+            <p className="text-center text-[13px] py-8" style={{ color: '#6f7974' }}>
+              مفيش معلمين نشطين أو حصص في الفترة دي
+            </p>
+          )}
+        </div>
+        </>
+        )}
       </div>
     )
   } catch (e: any) {
     return (
-      <div className="min-h-dvh max-w-lg mx-auto p-4" style={{ background: '#eefdf6' }}>
-        <a href="/admin" className="text-[13px] font-bold" style={{ color: '#176b52' }}>
-          ← رجوع
-        </a>
-        <p className="card p-4 mt-4 text-[13px]" style={{ color: '#93000a' }}>
-          حصل خطأ في مسير الرواتب: {e?.message || 'غير معروف'}
+      <div className="p-4">
+        <p className="text-center font-bold" style={{ color: '#ba1a1a' }}>
+          {e?.message || 'فشل تحميل الرواتب'}
         </p>
-        <a
-          href="/admin/payroll"
-          className="block mt-3 text-center font-bold py-3 rounded-xl text-white"
-          style={{ background: '#176b52' }}
-        >
-          إعادة المحاولة
-        </a>
+        <Link href="/admin" className="block text-center mt-4 text-[13px]" style={{ color: '#176b52' }}>
+          رجوع
+        </Link>
       </div>
     )
   }

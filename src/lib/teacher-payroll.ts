@@ -1,5 +1,7 @@
 /**
  * مصدر واحد لمستحقات المعلم — نفس الحساب في الإدارة ومسير الرواتب وصفحة المعلم.
+ * القاعدة: كل حصة حاضر أو متأخر × سعر حصة الطالب (حد أدنى 25 ج)
+ * الافتراضي: الشهر الحالي (توقيت القاهرة)
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { currentMonthKey } from '@/lib/dues'
@@ -20,7 +22,7 @@ export function monthBounds(key?: string | null) {
   const start = `${y}-${String(m).padStart(2, '0')}-01`
   const last = new Date(y, m, 0).getDate()
   const end = `${y}-${String(m).padStart(2, '0')}-${String(last).padStart(2, '0')}`
-  const label = new Date(y, m - 1, 1).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })
+  const label = new Date(y, m - 1, 1).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })
   return { start, end, label, key: `${y}-${String(m).padStart(2, '0')}` }
 }
 
@@ -54,42 +56,53 @@ export async function fetchPresentAttendance(
   opts: {
     start: string
     end: string
-    teacherId?: string | null
+    teacherId?: string
     columns?: string
     studentCols?: string
   }
-): Promise<any[]> {
-  const base = opts.columns ?? 'id, teacher_id, student_id, session_date, status'
-  const stBase = opts.studentCols ?? 'name, price_per_session'
-  let withRate = true
-  const out: any[] = []
-  for (let off = 0; ; off += 1000) {
-    let chunk: any[] | null = null
-    for (;;) {
+) {
+  const baseCols = opts.columns || 'id, teacher_id, student_id, session_date, status'
+  const studentCols = opts.studentCols || 'name, price_per_session, teacher_session_rate'
+  const selectWithRate = `${baseCols}, students(${studentCols})`
+  const selectFallback = `${baseCols}, students(name, price_per_session)`
+
+  async function page(select: string) {
+    const out: any[] = []
+    let from = 0
+    while (true) {
       let q = supabase
         .from('attendance')
-        .select(`${base}, students(${stBase}${withRate ? ', teacher_session_rate' : ''})`)
+        .select(select)
         .in('status', PRESENT_STATUSES)
         .gte('session_date', opts.start)
         .lte('session_date', opts.end)
         .order('session_date', { ascending: true })
         .order('id', { ascending: true })
-        .range(off, off + 999)
+        .range(from, from + 999)
       if (opts.teacherId) q = q.eq('teacher_id', opts.teacherId)
-      const res = await q
-      if (res.error && withRate && isMissingRateColumn(res.error)) {
-        withRate = false
-        continue
-      }
-      if (res.error) throw new Error(`تعذّر جلب الحضور لحساب الراتب: ${res.error.message}`)
-      chunk = res.data as any[]
-      break
+      const { data, error } = await q
+      if (error) return { data: null as any, error }
+      if (!data?.length) break
+      out.push(...data)
+      if (data.length < 1000) break
+      from += 1000
     }
-    if (!chunk?.length) break
-    out.push(...chunk)
-    if (chunk.length < 1000) break
+    return { data: out, error: null as any }
   }
-  return out
+
+  let res = await page(selectWithRate)
+  if (res.error && isMissingRateColumn(res.error)) {
+    res = await page(selectFallback)
+  }
+  if (res.error) throw new Error(res.error.message)
+  return res.data || []
+}
+
+export type SessionLine = {
+  session_date: string
+  student_id: string
+  student_name: string
+  rate: number
 }
 
 export type TeacherPayRow = {
@@ -101,17 +114,10 @@ export type TeacherPayRow = {
   rateParts: string
 }
 
-export type SessionLine = {
-  session_date: string
-  student_id: string
-  student_name: string
-  rate: number
-}
-
 export async function computeTeacherPayroll(
   supabase: SupabaseClient,
-  opts: { month?: string | null; teacherId?: string | null } = {}
-): Promise<{ rows: TeacherPayRow[]; linesByTeacher: Record<string, SessionLine[]>; bounds: ReturnType<typeof monthBounds> }> {
+  opts: { month?: string | null; teacherId?: string } = {}
+) {
   const bounds = monthBounds(opts.month == null || opts.month === '' ? currentMonthKey() : opts.month)
 
   const attendance = await fetchPresentAttendance(supabase, {

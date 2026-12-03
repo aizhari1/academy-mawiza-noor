@@ -4,6 +4,7 @@ export function cairoToday(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
 }
 
+/** يفضّل join_date، وإلا created_at */
 export function resolveJoinDate(student: {
   join_date?: string | null
   created_at?: string | null
@@ -17,7 +18,7 @@ export function formatJoinDateAr(isoDate: string | null | undefined): string {
   if (!isoDate) return '—'
   const d = String(isoDate).slice(0, 10)
   try {
-    return new Date(d + 'T12:00:00').toLocaleDateString('ar-EG', {
+    return new Date(d + 'T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -27,12 +28,15 @@ export function formatJoinDateAr(isoDate: string | null | undefined): string {
   }
 }
 
+/** مدة منذ تاريخ الانضمام بصيغة عربية (سنة / شهر / يوم) */
 export function formatTenureAr(isoDate: string | null | undefined): string {
   if (!isoDate) return 'غير محدد'
   const start = new Date(String(isoDate).slice(0, 10) + 'T12:00:00')
   if (Number.isNaN(start.getTime())) return 'غير محدد'
 
-  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Africa/Cairo' }))
+  const now = new Date(
+    new Date().toLocaleString('en-US', { timeZone: 'Africa/Cairo' })
+  )
   const a = new Date(start.getFullYear(), start.getMonth(), start.getDate())
   const b = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   if (b < a) return 'اليوم'

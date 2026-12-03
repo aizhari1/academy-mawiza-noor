@@ -1,6 +1,5 @@
-import { redirect } from 'next/navigation'
+import StudentActionHub from '@/components/StudentActionHub'
 
-/** نفس مركز الطالب في الإدارة */
 export default function SupervisorStudentHubPage() {
-  redirect('/admin/student-hub')
+  return <StudentActionHub role="supervisor" backHref="/supervisor" />
 }

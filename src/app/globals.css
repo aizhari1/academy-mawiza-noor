@@ -87,7 +87,10 @@ html, body {
   color: var(--foreground);
 }
 
-.dash-page { background: var(--background); }
+/* بلاطات القائمة (معلم / إدارة) */
+.dash-page {
+  background: var(--background);
+}
 .dash-hero {
   background: linear-gradient(160deg, #176b52 0%, #00513c 100%);
   color: #fff;
@@ -197,6 +200,7 @@ html.dark .badge-err { background: rgba(255, 180, 171, 0.2); color: #ffb4ab; }
 }
 html.dark .bottom-nav a.active { color: #a3e4c4; }
 
+/* Dark: صفحات وكروت */
 html.dark body {
   background: var(--background) !important;
   color: var(--foreground) !important;
@@ -227,6 +231,7 @@ html.dark nav.fixed.bottom-0 {
   border-color: var(--border-soft) !important;
 }
 
+/* خلفيات فاتحة hardcoded → غامقة */
 html.dark [style*="#eefdf6"],
 html.dark [style*="#fafaf8"],
 html.dark [style*="#f8faf9"],
@@ -236,6 +241,7 @@ html.dark [style*="#fafafa"] {
   background-color: var(--tile) !important;
 }
 
+/* نصوص داكنة hardcoded → فاتحة */
 html.dark [style*="color: '#1a1c1b'"],
 html.dark [style*="color:#1a1c1b"],
 html.dark [style*="color: #1a1c1b"],
@@ -270,6 +276,7 @@ html.dark [style*="color: #755b1b"] {
   color: #e8d09a !important;
 }
 
+/* بانر تثبيت */
 .install-banner-inner { background: #00513c; color: #fff; }
 .install-banner-btn { background: #e0c27a; color: #00513c; border: none; cursor: pointer; }
 html.dark .install-banner-inner {
@@ -301,6 +308,7 @@ html.dark .theme-toggle-btn {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
 }
 
+/* Landing */
 .lp { --g1:#00513c; --g2:#176b52; --gold:#c5a45d; --ink:#0f1f1a; color: var(--ink); overflow-x: clip; }
 .lp-wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
 .lp-hero { position: relative; background: radial-gradient(1200px 600px at 80% -10%, #1f8a6a 0%, transparent 60%), linear-gradient(160deg, #003d2e 0%, #00513c 55%, #0b6b50 100%); color: #fff; overflow: hidden; }

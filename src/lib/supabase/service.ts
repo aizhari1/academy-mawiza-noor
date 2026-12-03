@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 
-/** عميل service-role — للسيرفر فقط. يتطلب SUPABASE_SERVICE_ROLE_KEY في Vercel. */
+/** عميل service-role — للسيرفر فقط. يتطلب SUPABASE_SERVICE_ROLE_KEY في Vercel (موجود). */
 export function serviceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://plcynebifuyklfakzjyp.supabase.co'
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY

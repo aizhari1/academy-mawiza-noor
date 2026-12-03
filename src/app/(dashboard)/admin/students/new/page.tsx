@@ -243,7 +243,8 @@ export default function NewStudentPage() {
                   value={form.session_duration}
                   onChange={(e) => set('session_duration', e.target.value)}
                   type="number"
-                  className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
+                  
+                  className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px] disabled:opacity-60"
                 />
               </div>
               <div>
@@ -293,6 +294,9 @@ export default function NewStudentPage() {
                   disabled={!!pkg}
                   className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px] disabled:opacity-60"
                 />
+                <p className="text-[11px] mt-1" style={{ color: '#6f7974' }}>
+                  {pkg ? 'من الباقة تلقائيًا (مستحقات = الحصص × السعر)' : 'للمستحقات والدفعات'}
+                </p>
               </div>
               <div>
                 <label className="text-[12px] font-bold block mb-1" style={{ color: '#176b52' }}>
@@ -307,6 +311,9 @@ export default function NewStudentPage() {
                   placeholder="مثال: 25"
                   className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
                 />
+                <p className="text-[11px] mt-1" style={{ color: '#6f7974' }}>
+                  يُحسب منه راتب المعلم لكل حاضر/متأخر
+                </p>
               </div>
             </div>
 

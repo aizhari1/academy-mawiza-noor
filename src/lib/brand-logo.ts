@@ -12,4 +12,4 @@ export const BRAND_APPLE_TOUCH =
   'https://piozgpqznyclihxxsufj.supabase.co/storage/v1/object/public/brand/apple-touch-icon.png'
 
 export const BRAND_NAME = 'موعظة ونور'
-export const BRAND_TAGLINE = 'لمدة القرآن الكريم وعلومه'
+export const BRAND_TAGLINE = 'لتعليم القرآن الكريم وعلومه'

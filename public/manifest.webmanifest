@@ -1,0 +1,20 @@
+{
+  "id": "/app",
+  "name": "أكاديمية موعظة ونور",
+  "short_name": "موعظة ونور",
+  "description": "نظام إدارة أكاديمية موعظة ونور — تحفيظ القرآن الكريم",
+  "start_url": "/app?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eefdf6",
+  "theme_color": "#176b52",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/logo.png", "sizes": "any", "type": "image/png", "purpose": "any" }
+  ]
+}

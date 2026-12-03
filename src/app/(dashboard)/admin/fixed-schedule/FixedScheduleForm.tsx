@@ -96,6 +96,11 @@ export function FixedScheduleForm({
             </option>
           ))}
         </select>
+        {studentQ && filteredStudents.length === 0 && (
+          <p className="text-[11px] mt-1" style={{ color: '#ba1a1a' }}>
+            مفيش نتائج
+          </p>
+        )}
       </div>
 
       <select name="teacher_id" className="input" required defaultValue="">

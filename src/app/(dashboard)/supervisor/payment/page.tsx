@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { PAYMENT_METHODS } from '@/lib/payment-methods'
 import { supervisorRecordPayment } from './actions'
+import { todayKey } from '@/lib/dues'
+import { PaymentForm } from '@/components/PaymentForm'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,40 +28,44 @@ export default async function SupervisorPaymentPage() {
         <Link href="/supervisor" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
           <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
         </Link>
-        <div>
+        <div className="flex-1">
           <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>
             تسجيل اشتراك (دفعة)
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            اختر طالب وسجّل الدفعة
+            بحث · دفعة عادية أو دفع مقدم بعدة شهور
           </p>
         </div>
       </header>
 
+      <div className="px-4 mb-3 space-y-2">
+        <div
+          className="rounded-2xl px-3 py-2.5 text-[12px] font-bold"
+          style={{ background: '#fff8e6', color: '#5c4500', border: '1px solid #e8b84a' }}
+        >
+          فوق في الفورم: مربع أصفر «دفع مقدم» — علّمه واختار عدد الشهور
+        </div>
+        <Link
+          href="/admin/payments"
+          className="block text-center rounded-2xl px-3 py-2.5 text-[13px] font-bold text-white"
+          style={{ background: '#755b1b' }}
+        >
+          عرض / تعديل / حذف الدفعات المسجّلة ←
+        </Link>
+      </div>
+
       <div className="px-4">
-        <form action={supervisorRecordPayment} className="card p-4 space-y-3">
-          <select name="student_id" required className="w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white" style={{ borderColor: '#cde8dc' }} defaultValue="">
-            <option value="" disabled>اختر الطالب</option>
-            {(students ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code}){s.amount_due ? ` · مستحق ${s.amount_due}` : ''}
-              </option>
-            ))}
-          </select>
-          <div className="grid grid-cols-2 gap-2">
-            <input name="amount" type="number" min={1} step={1} required placeholder="المبلغ" className="rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: '#cde8dc' }} />
-            <input name="payment_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} className="rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: '#cde8dc' }} />
-          </div>
-          <select name="method" required className="w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white" style={{ borderColor: '#cde8dc' }} defaultValue="تحويل_بنكي">
-            {PAYMENT_METHODS.map((m) => (
-              <option key={m.id} value={m.id}>{m.label}</option>
-            ))}
-          </select>
-          <input name="notes" placeholder="ملاحظة (اختياري)" className="w-full rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: '#cde8dc' }} />
-          <button type="submit" className="w-full py-3 rounded-2xl text-white font-bold text-[14px]" style={{ background: '#176b52' }}>
-            حفظ الدفعة
-          </button>
-        </form>
+        <PaymentForm
+          students={(students ?? []).map((s) => ({
+            id: s.id,
+            code: s.code,
+            name: s.name,
+            amount_due: s.amount_due,
+          }))}
+          methods={PAYMENT_METHODS.map((m) => ({ id: m.id, label: m.label }))}
+          action={supervisorRecordPayment}
+          defaultDate={todayKey()}
+        />
       </div>
     </div>
   )

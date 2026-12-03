@@ -14,6 +14,7 @@ type Props = {
   items: Array<Omit<FeatureItem, 'id'> & { id?: string }>
 }
 
+/** شبكة المميزات — روابط <a> عادية عشان التنقل ما يعلقش */
 export default function FeatureMenuGrid({ role, items }: Props) {
   const normalized = useMemo(
     () =>

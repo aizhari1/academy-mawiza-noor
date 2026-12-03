@@ -5,6 +5,7 @@ import { toEmbedUrl } from '@/lib/courses'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+// كورسات الطالب المفعّلة فقط، وروابط الملفات موقّعة ومؤقتة (ساعتين)
 export async function GET(req: NextRequest) {
   const code = String(req.nextUrl.searchParams.get('code') || '').trim()
   if (code.length < 2) return NextResponse.json({ error: 'اكتب كود الطالب' }, { status: 400 })

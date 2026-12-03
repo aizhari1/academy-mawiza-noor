@@ -15,7 +15,8 @@ export async function syncAllStudentDues() {
   if (!auth.ok) return { error: auth.error }
 
   try {
-    const r = await computeAndSyncDues(supabase)
+    // كتابة صريحة فقط من زر المزامنة — وبتحافظ على manual_due
+    const r = await computeAndSyncDues(supabase, { write: true })
 
     revalidatePath('/admin')
     revalidatePath('/admin/finance')

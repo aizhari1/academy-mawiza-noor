@@ -7,6 +7,9 @@ import { cairoToday } from '@/lib/student-tenure'
 import { serviceClient } from '@/lib/supabase/service'
 import { fetchAll } from '@/lib/dues-engine'
 
+/**
+ * الكود الجديد = أكبر رقم موجود فعليًا + 1 (بنفس شكل أحدث كود: بادئة وعدد خانات).
+ */
 async function nextStudentCode(): Promise<string> {
   const rows = await fetchAll<{ id: string; code: string | null }>((from, to) =>
     serviceClient().from('students').select('id, code').order('id').range(from, to)

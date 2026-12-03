@@ -439,7 +439,10 @@ export async function recordTeacherSettlement(formData: FormData) {
     details: {
       amount,
       category: 'مرتبات',
-      description: `تسوية راتب ${teacherName}${note ? ' — ' + note : ''}`,
+      description: `تسوية راتب ${teacherName}${note ? ' — ' + note : ''} · شهر ${month}`,
+      month,
+      teacher_id: teacherId,
+      teacher_name: teacherName,
     },
   })
   revalidatePath('/admin/payroll')

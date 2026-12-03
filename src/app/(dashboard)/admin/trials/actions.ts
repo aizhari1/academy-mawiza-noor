@@ -33,9 +33,7 @@ export async function addTrial(formData: FormData) {
       session_duration: 30,
       price_per_session: 0,
       amount_due: 0,
-      notes: notes
-        ? `تجريبي${trialDate ? ' · ' + trialDate : ''} · ${notes}`
-        : `تجريبي${trialDate ? ' · ' + trialDate : ''}`,
+      notes: notes ? `تجريبي${trialDate ? ' · ' + trialDate : ''} · ${notes}` : `تجريبي${trialDate ? ' · ' + trialDate : ''}`,
     })
     .select('id')
     .single()

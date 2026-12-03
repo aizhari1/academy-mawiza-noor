@@ -1,3 +1,5 @@
+import { currentMonthKey, monthBounds, monthLabelAr } from '@/lib/dues'
+import { fetchAll } from '@/lib/dues-engine'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -7,8 +9,9 @@ export default async function ReportsPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const monthStart = '2026-10-01'
-  const monthEnd = '2026-10-31'
+  const monthKey = currentMonthKey()
+  const { start: monthStart, end: monthEnd } = monthBounds(monthKey)
+  const monthName = monthLabelAr(monthKey)
 
   const [
     { count: active },
@@ -26,14 +29,18 @@ export default async function ReportsPage() {
     supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'منسحب'),
     supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'تجريبي'),
     supabase.from('teachers').select('*', { count: 'exact', head: true }).eq('is_active', true),
-    supabase.from('payments').select('amount, payment_date').gte('payment_date', monthStart).lte('payment_date', monthEnd),
+    fetchAll<any>((from, to) =>
+      supabase.from('payments').select('id, amount, payment_date').gte('payment_date', monthStart).lte('payment_date', monthEnd).order('id').range(from, to)
+    ).then((data) => ({ data })),
     supabase.from('students').select('id, name, code, amount_due').gt('amount_due', 0).order('amount_due', { ascending: false }).limit(20),
-    supabase.from('attendance').select('id, status').gte('session_date', monthStart).lte('session_date', monthEnd),
+    fetchAll<any>((from, to) =>
+      supabase.from('attendance').select('id, status').gte('session_date', monthStart).lte('session_date', monthEnd).order('id').range(from, to)
+    ).then((data) => ({ data })),
     supabase.from('activity_log').select('id').eq('action', 'parent_evaluation'),
   ])
 
   const collected = (payments ?? []).reduce((s: number, p: any) => s + Number(p.amount || 0), 0)
-  const present = (attendance ?? []).filter((a: any) => a.status === 'حاضر').length
+  const present = (attendance ?? []).filter((a: any) => a.status === 'حاضر' || a.status === 'متأخر').length
   const absent = (attendance ?? []).filter((a: any) => a.status === 'غائب').length
   const totalAtt = attendance?.length ?? 0
 
@@ -45,7 +52,7 @@ export default async function ReportsPage() {
         </Link>
         <div>
           <h1 className="text-[16px] font-bold">التقارير والإحصائيات</h1>
-          <p className="text-[11px]" style={{ color: '#6f7974' }}>أكتوبر 2026</p>
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>{monthName}</p>
         </div>
       </header>
 
@@ -61,7 +68,7 @@ export default async function ReportsPage() {
         </div>
 
         <div className="card p-4">
-          <h2 className="text-[13px] font-bold mb-3">المالية — أكتوبر</h2>
+          <h2 className="text-[13px] font-bold mb-3">المالية — {monthName}</h2>
           <div className="flex justify-between text-[14px] mb-1">
             <span style={{ color: '#6f7974' }}>المحصّل</span>
             <b style={{ color: '#176b52' }}>{collected.toLocaleString('ar-EG')} ج.م</b>
@@ -77,7 +84,7 @@ export default async function ReportsPage() {
         </div>
 
         <div className="card p-4">
-          <h2 className="text-[13px] font-bold mb-3">الحضور — أكتوبر</h2>
+          <h2 className="text-[13px] font-bold mb-3">الحضور — {monthName}</h2>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div><p className="text-[18px] font-bold">{totalAtt}</p><p className="text-[11px]" style={{ color: '#6f7974' }}>إجمالي</p></div>
             <div><p className="text-[18px] font-bold" style={{ color: '#176b52' }}>{present}</p><p className="text-[11px]" style={{ color: '#6f7974' }}>حاضر</p></div>
