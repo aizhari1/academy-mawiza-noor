@@ -50,7 +50,6 @@ jobs:
         working-directory: android-app
         run: |
           set -e
-          # MainActivity: قبول الكوكيز عشان الجلسة تتحفظ
           MAIN=$(find android -name MainActivity.java | head -1)
           if [ -n "$MAIN" ]; then
             cat > "$MAIN" << 'JAVA'
@@ -81,7 +80,6 @@ jobs:
           }
           JAVA
           fi
-          # تأكيد رابط اللوجين في كاباسيتور
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -104,16 +102,15 @@ jobs:
 
       - name: Apply white-background logo icons
         working-directory: android-app
+        continue-on-error: true
         run: |
           set -e
+          python3 -m pip install --user --quiet pillow
+          export PATH="$HOME/.local/bin:$PATH"
           python3 - <<'PY'
-          import urllib.request, subprocess, sys
+          import urllib.request
           from pathlib import Path
-          try:
-              from PIL import Image
-          except ImportError:
-              subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--quiet', 'pillow'])
-              from PIL import Image
+          from PIL import Image
 
           logo_url = 'https://piozgpqznyclihxxsufj.supabase.co/storage/v1/object/public/brand/logo.png'
           logo_path = Path('/tmp/mawiza-logo.png')
@@ -162,6 +159,7 @@ jobs:
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: mawiza-noor-debug
+          name: mawiza-noor-apk
           path: android-app/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
