@@ -3,12 +3,17 @@
   "appName": "موعظة ونور",
   "webDir": "www",
   "server": {
-    "url": "https://academy-mawiza-noor.vercel.app",
+    "url": "https://academy-mawiza-noor.vercel.app/login",
     "cleartext": false,
     "allowNavigation": [
       "academy-mawiza-noor.vercel.app",
       "*.vercel.app",
       "*.supabase.co"
     ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#eefdf6",
+    "webContentsDebuggingEnabled": false
   }
 }
