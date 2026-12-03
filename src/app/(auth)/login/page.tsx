@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useTransition, Suspense } from 'react'
+import { useState, useTransition, Suspense, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { saveSessionBackup, saveRoleBackup } from '@/lib/session-persist'
+import { saveSessionBackup, saveRoleBackup, loadSessionBackup, loadRoleBackup } from '@/lib/session-persist'
 import { saveLastRole, type AppRole } from '@/lib/app-prefs'
 import { BRAND_LOGO_SRC, BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand-logo'
-import { useSearchParams } from 'next/navigation'
+import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 
 function padPwd(code: string) {
@@ -36,6 +36,60 @@ function LoginForm() {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
+  const [checking, setChecking] = useState(true)
+  const router = useRouter()
+
+  // استعادة الجلسة المحفوظة وتوجيه المستخدم تلقائياً بدون إعادة تسجيل
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const supabase = createClient()
+        let {
+          data: { session },
+        } = await supabase.auth.getSession()
+
+        if (!session) {
+          const backup = loadSessionBackup()
+          if (backup?.access_token && backup?.refresh_token) {
+            const { data } = await supabase.auth.setSession({
+              access_token: backup.access_token,
+              refresh_token: backup.refresh_token,
+            })
+            session = data.session
+          }
+        }
+
+        if (cancelled) return
+
+        if (session?.user) {
+          saveSessionBackup(session)
+          let role = loadRoleBackup() || ''
+          if (!role) {
+            try {
+              const { data: profile } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', session.user.id)
+                .maybeSingle()
+              role = String(profile?.role || 'admin')
+              saveRoleBackup(role)
+            } catch {
+              role = 'admin'
+            }
+          }
+          router.replace(homeForRole(role))
+          return
+        }
+      } catch {
+        /* ignore */
+      }
+      if (!cancelled) setChecking(false)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [router])
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -118,6 +172,16 @@ function LoginForm() {
         }
       }
     })
+  }
+
+  if (checking) {
+    return (
+      <div className="w-full max-w-sm text-center">
+        <p className="text-[13px]" style={{ color: '#6f7974' }}>
+          جاري التحقق من الجلسة...
+        </p>
+      </div>
+    )
   }
 
   return (
