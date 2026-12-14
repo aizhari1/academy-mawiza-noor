@@ -91,9 +91,19 @@ export default async function TeacherDashboard() {
     <div className="min-h-dvh max-w-lg mx-auto pb-8 dash-page">
       <div className="px-4 pt-5 pb-6 dash-hero">
         <div className="flex justify-between items-start text-white mb-5">
-          <Link href="/login" className="text-[12px] opacity-80">
-            خروج
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/teacher/settings"
+              aria-label="الإعدادات"
+              className="w-9 h-9 rounded-full flex items-center justify-center"
+              style={{ background: 'rgba(255,255,255,0.16)' }}
+            >
+              <span className="material-symbols-outlined text-[20px] text-white">settings</span>
+            </Link>
+            <Link href="/login" className="text-[12px] opacity-80">
+              خروج
+            </Link>
+          </div>
           <div className="text-left">
             <h1 className="text-[18px] font-bold text-white">موعظة ونور</h1>
             <p className="text-[12px] opacity-85 mt-0.5 text-white">

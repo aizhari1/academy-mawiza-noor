@@ -8,11 +8,25 @@ import StudentSearchSelect, { type SearchStudent } from '@/components/StudentSea
 type Props = {
   role: 'admin' | 'supervisor'
   backHref: string
+  /** لو جاي من جدول اليوم: الطالب يتختار تلقائيًا */
+  initialStudentId?: string
 }
 
 const ACTIONS = (role: 'admin' | 'supervisor', s: SearchStudent) => {
   const base = role === 'admin' ? '/admin' : '/supervisor'
   return [
+    {
+      href: `/admin/session-eval?student=${s.id}`,
+      icon: 'rate_review',
+      title: 'تقييم حصة المعلم',
+      desc: 'أداء · صوت · عمل الطالب',
+    },
+    {
+      href: `/admin/schedule?student=${s.id}`,
+      icon: 'fact_check',
+      title: 'الحضور والتحضير',
+      desc: 'أرشيف الحصص · تسجيل حضور/غياب',
+    },
     {
       href: `${base === '/admin' ? '/admin/students' : '/admin/students'}/${s.id}`,
       icon: 'person',
@@ -47,10 +61,10 @@ const ACTIONS = (role: 'admin' | 'supervisor', s: SearchStudent) => {
       desc: 'ملاحظات الإدارة',
     },
     {
-      href: `/admin/students/${s.id}/certificate`,
+      href: `/admin/certificates/new?student=${s.id}`,
       icon: 'workspace_premium',
       title: 'شهادة',
-      desc: 'طباعة شهادة',
+      desc: 'شهادة تقدير قابلة للمشاركة',
     },
     {
       href: `/student?code=${encodeURIComponent(s.code)}`,
@@ -61,7 +75,7 @@ const ACTIONS = (role: 'admin' | 'supervisor', s: SearchStudent) => {
   ]
 }
 
-export default function StudentActionHub({ role, backHref }: Props) {
+export default function StudentActionHub({ role, backHref, initialStudentId }: Props) {
   const [students, setStudents] = useState<SearchStudent[]>([])
   const [selected, setSelected] = useState<SearchStudent | null>(null)
   const [loading, setLoading] = useState(true)
@@ -81,20 +95,23 @@ export default function StudentActionHub({ role, backHref }: Props) {
         setLoading(false)
         return
       }
-      setStudents(
-        (data || []).map((r: any) => ({
-          id: r.id,
-          code: r.code,
-          name: r.name,
-          status: r.status,
-          amount_due: r.amount_due,
-          last_session_num: r.last_session_num,
-          teacher_name: r.teachers?.name || null,
-        }))
-      )
+      const list = (data || []).map((r: any) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        status: r.status,
+        amount_due: r.amount_due,
+        last_session_num: r.last_session_num,
+        teacher_name: r.teachers?.name || null,
+      }))
+      setStudents(list)
+      if (initialStudentId) {
+        const found = list.find((x: SearchStudent) => x.id === initialStudentId)
+        if (found) setSelected(found)
+      }
       setLoading(false)
     })()
-  }, [])
+  }, [initialStudentId])
 
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
@@ -104,10 +121,12 @@ export default function StudentActionHub({ role, backHref }: Props) {
         </Link>
         <div>
           <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>
-            بحث طالب وإجراء
+            {selected ? selected.name : 'بحث طالب وإجراء'}
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            ابحث · اختَر · نفّذ العملية
+            {selected
+              ? `${selected.code}${selected.teacher_name ? ' · ' + selected.teacher_name : ''}`
+              : 'ابحث · اختَر · نفّذ العملية'}
           </p>
         </div>
       </header>

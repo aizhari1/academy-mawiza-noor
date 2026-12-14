@@ -82,7 +82,18 @@ export default async function SupervisorDashboard({
             </h1>
           </div>
         </div>
-        <LogoutButton compact label="خروج" />
+        <div className="flex items-center gap-2">
+          <Link
+            href="/supervisor/settings"
+            aria-label="الإعدادات"
+            className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"
+          >
+            <span className="material-symbols-outlined text-[20px]" style={{ color: '#176b52' }}>
+              settings
+            </span>
+          </Link>
+          <LogoutButton compact label="خروج" />
+        </div>
       </header>
 
       <div className="px-4 mt-2 mb-4">

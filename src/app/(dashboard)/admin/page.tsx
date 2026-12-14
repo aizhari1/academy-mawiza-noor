@@ -123,9 +123,20 @@ export default async function AdminDashboard({
             {profile?.full_name || 'مسؤول'} · موعظة ونور
           </p>
         </div>
-        <Link href="/login" className="text-[12px] font-bold" style={{ color: '#ba1a1a' }}>
-          خروج
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/admin/settings"
+            aria-label="الإعدادات"
+            className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"
+          >
+            <span className="material-symbols-outlined text-[20px]" style={{ color: '#176b52' }}>
+              settings
+            </span>
+          </Link>
+          <Link href="/login" className="text-[12px] font-bold" style={{ color: '#ba1a1a' }}>
+            خروج
+          </Link>
+        </div>
       </header>
 
       <div className="px-4 mb-4 grid grid-cols-3 gap-2">

@@ -1,6 +1,12 @@
-import { redirect } from 'next/navigation'
+import StudentActionHub from '@/components/StudentActionHub'
 
-/** نفس مركز الطالب في الإدارة */
-export default function SupervisorStudentHubPage() {
-  redirect('/admin/student-hub')
+export const dynamic = 'force-dynamic'
+
+export default async function SupervisorStudentHubPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ student?: string }>
+}) {
+  const sp = await searchParams
+  return <StudentActionHub role="supervisor" backHref="/supervisor" initialStudentId={sp?.student} />
 }

@@ -111,6 +111,8 @@ export function SettingsPanel({ backHref, onlyNotifications = false }: { backHre
         setPushMsg('الإذن مرفوض من المتصفح')
         return
       }
+      // الـSW بيتسجّل بس لما المستخدم يضغط التفعيل — ومفيش كاش ولا fetch handler فيه
+      await navigator.serviceWorker.register('/sw-push-v1.js', { scope: '/' })
       const reg = await navigator.serviceWorker.ready
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
