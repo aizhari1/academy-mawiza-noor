@@ -31,7 +31,6 @@ export default function SessionEvalPage() {
   const [sessionDate, setSessionDate] = useState(todayKey())
   const [attendanceId, setAttendanceId] = useState('')
   const [camera, setCamera] = useState<(typeof CAMERA_STATES)[number]>('مفتوحة')
-  const [interaction, setInteraction] = useState(4)
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
   const [notes, setNotes] = useState('')
@@ -97,7 +96,6 @@ export default function SessionEvalPage() {
     fd.set('camera', camera)
     fd.set('performance', String(performance))
     fd.set('quality', String(quality))
-    fd.set('interaction', String(interaction))
     fd.set('notes', notes)
     start(async () => {
       const r = await saveSessionTeacherEval(fd)
@@ -123,7 +121,7 @@ export default function SessionEvalPage() {
             تقييم حصة المعلم
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            كاميرا · أداء · جودة · تفاعل — للإدارة والإشراف
+            كاميرا · أداء · جودة — للإدارة والإشراف
           </p>
         </div>
       </header>
@@ -206,27 +204,6 @@ export default function SessionEvalPage() {
                   }}
                 >
                   {c}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-[11px] font-bold block mb-1">التفاعل مع الطالب ({interaction}/5)</label>
-            <div className="grid grid-cols-5 gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setInteraction(n)}
-                  className="py-2 rounded-xl text-[12px] font-bold"
-                  style={{
-                    background: interaction === n ? '#176b52' : '#fff',
-                    color: interaction === n ? '#fff' : '#3f4944',
-                    border: '1px solid #cde8dc',
-                  }}
-                >
-                  {n}
                 </button>
               ))}
             </div>

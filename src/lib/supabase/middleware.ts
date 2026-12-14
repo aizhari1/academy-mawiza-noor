@@ -24,6 +24,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/login') ||
     pathname.startsWith('/auth') ||
     pathname.startsWith('/evaluate') ||
+    pathname.startsWith('/certificate') ||
     pathname.startsWith('/student') ||
     pathname.startsWith('/portal') ||
     pathname.startsWith('/app') ||

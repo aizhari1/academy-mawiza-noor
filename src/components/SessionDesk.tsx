@@ -17,7 +17,6 @@ type Student = {
   teachers?: { id: string; name: string } | null
 }
 
-const PERF_LABELS = ['ضعيف', 'مقبول', 'جيد', 'ممتاز', 'متميز']
 
 function Chip({
   active,
@@ -68,7 +67,6 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const [teacherPresent, setTeacherPresent] = useState<'حضر' | 'غاب' | null>(null)
   const [todayStatus, setTodayStatus] = useState<string | null>(null)
   const [camera, setCamera] = useState<CameraState>('مفتوحة')
-  const [interaction, setInteraction] = useState(4)
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
   const [sessionDate, setSessionDate] = useState(todayKey())
@@ -156,7 +154,6 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     fd.set('camera', camera)
     fd.set('performance', String(performance))
     fd.set('quality', String(quality))
-    fd.set('interaction', String(interaction))
     // التقييم مش بيكتب حضور ومش بيسجّل حصة: الحصة بتتسجل من شاشة الحضور بس
     const extra = teacherPresent ? `المعلم: ${teacherPresent}` : ''
     fd.set('notes', extra)
@@ -268,7 +265,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             <h2 className="text-[14px] font-bold">2) حضور الطالب</h2>
           </div>
           <p className="text-[12px]" style={{ color: '#3f4944' }}>
-            التقييم مش بيسجّل حصة. حضور الطالب والحصة بيتسجلوا من شاشة الحضور، والحصة بتتحسب من هناك بس.
+            الحضور بيتسجّل من شاشة الحضور.
           </p>
           {todayStatus ? (
             <p className="text-[12px]">
@@ -312,17 +309,6 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
                   tone={c === 'مغلقة' ? 'red' : c === 'فتحت متأخر' || c === 'جزئي' ? 'amber' : 'green'}
                 >
                   {c}
-                </Chip>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-[12px] font-bold mb-1.5">التفاعل مع الطالب</p>
-            <div className="grid grid-cols-5 gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Chip key={n} active={interaction === n} onClick={() => setInteraction(n)}>
-                  {PERF_LABELS[n - 1]}
                 </Chip>
               ))}
             </div>
