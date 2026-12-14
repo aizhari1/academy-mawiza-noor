@@ -69,6 +69,21 @@ function RatingCard({ r }: { r: SessionRating }) {
         <Crit label="تفاعل" value={r.interaction} />
         <Crit label="الدرجة" value={r.score} />
       </div>
+      {(() => {
+        const w = r.studentWork
+        const items = [
+          { l: 'حفظ', v: w.memorization },
+          { l: 'تجويد', v: w.tajweed },
+          { l: 'مراجعة', v: w.review },
+          { l: 'واجب', v: w.homework },
+        ].filter((x) => x.v != null)
+        if (!items.length) return null
+        return (
+          <p className="text-[11px] mt-2" style={{ color: '#3f4944' }}>
+            عمل الطالب: {items.map((x) => `${x.l} ${x.v}/5`).join(' · ')}
+          </p>
+        )
+      })()}
       {r.extraCriteria.length > 0 && (
         <p className="text-[11px] mt-2" style={{ color: '#755b1b' }}>
           ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}

@@ -29,6 +29,8 @@ export type SessionRating = {
   interaction: number | null
   score: number | null
   notes: string | null
+  /** عمل الطالب: الحفظ · التجويد · المراجعة · الواجب — أرقام 1..5 أو null */
+  studentWork: { memorization: number | null; tajweed: number | null; review: number | null; homework: number | null }
   /** معايير إضافية مكتوبة في ملاحظة التقييم (زي الحفظ والتجويد) — بتتعرض زي ما هي عشان الدرجة تبقى مفهومة */
   extraCriteria: { label: string; value: number }[]
   evaluatorName: string | null
@@ -170,6 +172,13 @@ export function mapSessionRating(row: any): SessionRating {
   const pulled = pullInteraction(txt(d.notes))
   const interaction = stored ?? pulled.interaction
   const rawNotes = pulled.interaction != null ? pulled.notes : txt(d.notes)
+  const w = (d.student_work && typeof d.student_work === 'object' ? d.student_work : {}) as any
+  const studentWork = {
+    memorization: num(w.memorization),
+    tajweed: num(w.tajweed),
+    review: num(w.review),
+    homework: num(w.homework),
+  }
   const extraCriteria = parseExtraCriteria(rawNotes)
   // المعايير اللي ليها سطر لوحدها بتتشال من نص الملاحظة — مفيش معيار بيتعرض مرتين
   const notes = stripShownCriteria(rawNotes, extraCriteria.map((c) => c.label))
@@ -186,6 +195,7 @@ export function mapSessionRating(row: any): SessionRating {
     interaction,
     score: num(d.score),
     notes,
+    studentWork,
     extraCriteria,
     evaluatorName: txt(d.evaluator_name),
     evaluatorRole: txt(d.evaluator_role),

@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { saveSessionTeacherEval } from '@/app/(dashboard)/admin/session-eval/actions'
 import { logTeacherAbsence } from '@/app/(dashboard)/admin/teacher-absences/actions'
 import { todayKey } from '@/lib/dues'
-import { CAMERA_STATES, type CameraState } from '@/lib/camera'
+import SessionEvalFields, { Chip, EMPTY_EVAL, missingFields, type SessionEvalValues } from '@/components/SessionEvalFields'
 
 type Student = {
   id: string
@@ -17,41 +17,21 @@ type Student = {
   teachers?: { id: string; name: string } | null
 }
 
-
-function Chip({
-  active,
-  onClick,
-  children,
-  tone = 'green',
-  disabled,
-}: {
-  active?: boolean
-  onClick: () => void
-  children: React.ReactNode
-  tone?: 'green' | 'red' | 'amber'
-  disabled?: boolean
-}) {
-  const colors =
-    tone === 'red'
-      ? { onBg: '#ffdad6', onBorder: '#f5b8b2', onText: '#ba1a1a' }
-      : tone === 'amber'
-        ? { onBg: '#fff4d6', onBorder: '#e8c96a', onText: '#755b1b' }
-        : { onBg: '#e8f7f0', onBorder: '#a8d5c4', onText: '#176b52' }
+function MissingList({ items }: { items: string[] }) {
+  if (!items.length) return null
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="rounded-xl px-3 py-2.5 text-[13px] font-bold border transition-colors"
-      style={{
-        background: active ? colors.onBg : '#fff',
-        borderColor: active ? colors.onBorder : '#e5efe8',
-        color: active ? colors.onText : '#3f4944',
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      {children}
-    </button>
+    <div className="rounded-xl p-3" style={{ background: '#fff4d6' }}>
+      <p className="text-[12px] font-bold mb-1.5" style={{ color: '#755b1b' }}>
+        ناقص:
+      </p>
+      <ul className="space-y-1">
+        {items.map((i) => (
+          <li key={i} className="text-[12px]" style={{ color: '#755b1b' }}>
+            • {i}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -62,13 +42,12 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const [student, setStudent] = useState<Student | null>(null)
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [missing, setMissing] = useState<string[]>([])
   const [pending, start] = useTransition()
 
   const [teacherPresent, setTeacherPresent] = useState<'حضر' | 'غاب' | null>(null)
   const [todayStatus, setTodayStatus] = useState<string | null>(null)
-  const [camera, setCamera] = useState<CameraState>('مفتوحة')
-  const [performance, setPerformance] = useState(4)
-  const [quality, setQuality] = useState(4)
+  const [values, setValues] = useState<SessionEvalValues>(EMPTY_EVAL)
   const [sessionDate, setSessionDate] = useState(todayKey())
 
   useEffect(() => {
@@ -80,11 +59,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     ;(async () => {
       setLoading(true)
       const [{ data: s }, { data: att }, { data: abs }] = await Promise.all([
-        sb
-          .from('students')
-          .select('id, name, code, teacher_id, teachers(id, name)')
-          .eq('id', studentId)
-          .maybeSingle(),
+        sb.from('students').select('id, name, code, teacher_id, teachers(id, name)').eq('id', studentId).maybeSingle(),
         sb
           .from('attendance')
           .select('status')
@@ -122,7 +97,6 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     setMsg(null)
     if (kind === 'حضر') {
       setTeacherPresent('حضر')
-      setMsg({ type: 'ok', text: 'تم تسجيل حضور المعلم' })
       return
     }
     start(async () => {
@@ -146,24 +120,37 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
       setMsg({ type: 'err', text: 'لا يوجد معلم مرتبط بالطالب' })
       return
     }
+    const miss = [...(teacherPresent ? [] : ['حضور المعلم']), ...missingFields(values)]
+    setMissing(miss)
+    if (miss.length) {
+      setMsg({ type: 'err', text: 'كمّل الحقول الناقصة' })
+      return
+    }
     setMsg(null)
     const fd = new FormData()
     fd.set('teacher_id', student.teacher_id)
     fd.set('student_id', student.id)
     fd.set('session_date', sessionDate)
-    fd.set('camera', camera)
-    fd.set('performance', String(performance))
-    fd.set('quality', String(quality))
-    // التقييم مش بيكتب حضور ومش بيسجّل حصة: الحصة بتتسجل من شاشة الحضور بس
-    const extra = teacherPresent ? `المعلم: ${teacherPresent}` : ''
-    fd.set('notes', extra)
+    fd.set('presence', String(values.presence))
+    fd.set('camera', String(values.camera))
+    fd.set('interaction', String(values.interaction))
+    fd.set('performance', String(values.performance))
+    fd.set('quality', String(values.quality))
+    fd.set('memorization', String(values.work.memorization))
+    fd.set('tajweed', String(values.work.tajweed))
+    fd.set('review', String(values.work.review))
+    fd.set('homework', String(values.work.homework))
+    fd.set('notes', values.notes)
+    fd.set('teacher_presence', teacherPresent || '')
     start(async () => {
-      const r = await saveSessionTeacherEval(fd)
-      if ((r as any)?.error) {
-        setMsg({ type: 'err', text: (r as any).error })
+      const r: any = await saveSessionTeacherEval(fd)
+      if (r?.error) {
+        setMsg({ type: 'err', text: r.error })
+        if (Array.isArray(r.missing)) setMissing(r.missing)
         return
       }
-      setMsg({ type: 'ok', text: (r as any)?.message || 'تم حفظ تقييم الحلقة — هيظهر للإدارة والمعلم' })
+      setMsg({ type: 'ok', text: r?.message || 'تم حفظ تقييم الحلقة — هيظهر للإدارة والمعلم' })
+      setMissing([])
     })
   }
 
@@ -221,17 +208,10 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
       </header>
 
       <main className="px-4 space-y-3 pb-8">
-        <p className="text-[12px] text-center rounded-xl py-2 px-3" style={{ background: '#e8f7f0', color: '#176b52' }}>
-          كل حاجة في مكان واحد: حضور المعلم · حضور الطالب · تقييم الحلقة
-        </p>
-
         {msg && (
           <p
             className="text-center text-[13px] font-bold rounded-xl py-2"
-            style={{
-              background: msg.type === 'ok' ? '#e8f7f0' : '#ffdad6',
-              color: msg.type === 'ok' ? '#176b52' : '#ba1a1a',
-            }}
+            style={{ background: msg.type === 'ok' ? '#e8f7f0' : '#ffdad6', color: msg.type === 'ok' ? '#176b52' : '#ba1a1a' }}
           >
             {msg.text}
           </p>
@@ -242,7 +222,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
               school
             </span>
-            <h2 className="text-[14px] font-bold">1) حضور المعلم</h2>
+            <h2 className="text-[14px] font-bold">حضور المعلم</h2>
           </div>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
             {teacherName}
@@ -255,26 +235,9 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
               غاب ✕
             </Chip>
           </div>
-        </section>
-
-        <section className="card p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
-              person
-            </span>
-            <h2 className="text-[14px] font-bold">2) حضور الطالب</h2>
-          </div>
-          <p className="text-[12px]" style={{ color: '#3f4944' }}>
-            الحضور بيتسجّل من شاشة الحضور.
-          </p>
-          {todayStatus ? (
-            <p className="text-[12px]">
-              مسجّل النهاردة:{' '}
-              <b style={{ color: todayStatus === 'غائب' ? '#ba1a1a' : '#176b52' }}>{todayStatus}</b>
-            </p>
-          ) : (
-            <p className="text-[12px]" style={{ color: '#6f7974' }}>
-              مفيش حضور مسجّل النهاردة لسه.
+          {todayStatus && (
+            <p className="text-[11px]" style={{ color: '#6f7974' }}>
+              حضور الطالب المسجّل النهاردة: {todayStatus}
             </p>
           )}
         </section>
@@ -284,57 +247,17 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
               rate_review
             </span>
-            <h2 className="text-[14px] font-bold">3) تقييم أداء الحلقة</h2>
+            <h2 className="text-[14px] font-bold">تقييم الحصة</h2>
           </div>
 
           <div>
             <label className="text-[11px] font-bold block mb-1">تاريخ الحصة</label>
-            <input
-              type="date"
-              value={sessionDate}
-              onChange={(e) => setSessionDate(e.target.value)}
-              className="input w-full"
-              required
-            />
+            <input type="date" value={sessionDate} onChange={(e) => setSessionDate(e.target.value)} className="input w-full" required />
           </div>
 
-          <div>
-            <p className="text-[12px] font-bold mb-1.5">الكاميرا</p>
-            <div className="grid grid-cols-2 gap-2">
-              {CAMERA_STATES.map((c) => (
-                <Chip
-                  key={c}
-                  active={camera === c}
-                  onClick={() => setCamera(c)}
-                  tone={c === 'مغلقة' ? 'red' : c === 'فتحت متأخر' || c === 'جزئي' ? 'amber' : 'green'}
-                >
-                  {c}
-                </Chip>
-              ))}
-            </div>
-          </div>
+          <SessionEvalFields values={values} onChange={setValues} disabled={pending} />
 
-          <div>
-            <p className="text-[12px] font-bold mb-1.5">أداء الحصة</p>
-            <div className="grid grid-cols-5 gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Chip key={n} active={performance === n} onClick={() => setPerformance(n)}>
-                  {n}
-                </Chip>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-[12px] font-bold mb-1.5">جودة الصوت / الاتصال</p>
-            <div className="grid grid-cols-5 gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Chip key={n} active={quality === n} onClick={() => setQuality(n)}>
-                  {n}
-                </Chip>
-              ))}
-            </div>
-          </div>
+          <MissingList items={missing} />
 
           <button type="submit" disabled={pending || !student.teacher_id} className="btn-primary w-full py-3.5 text-[14px]">
             {pending ? 'جاري الحفظ...' : 'حفظ تقييم الحلقة'}
@@ -344,11 +267,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
           </p>
         </form>
 
-        <Link
-          href={`/admin/students/${student.id}`}
-          className="block text-center text-[12px] font-bold py-2"
-          style={{ color: '#176b52' }}
-        >
+        <Link href={`/admin/students/${student.id}`} className="block text-center text-[12px] font-bold py-2" style={{ color: '#176b52' }}>
           فتح ملف الطالب الكامل
         </Link>
       </main>

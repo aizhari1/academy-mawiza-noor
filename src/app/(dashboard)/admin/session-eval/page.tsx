@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { saveSessionTeacherEval } from './actions'
 import Link from 'next/link'
 import { todayKey } from '@/lib/dues'
-import { CAMERA_STATES, cameraColor } from '@/lib/camera'
+import SessionEvalFields, { EMPTY_EVAL, missingFields, type SessionEvalValues } from '@/components/SessionEvalFields'
 
 type Teacher = { id: string; name: string }
 type Student = { id: string; name: string; code: string | null; teacher_id: string | null }
@@ -30,11 +30,8 @@ export default function SessionEvalPage() {
   const [studentId, setStudentId] = useState('')
   const [sessionDate, setSessionDate] = useState(todayKey())
   const [attendanceId, setAttendanceId] = useState('')
-  const [camera, setCamera] = useState<(typeof CAMERA_STATES)[number]>('مفتوحة')
-  const [performance, setPerformance] = useState(4)
-  const [quality, setQuality] = useState(4)
-  const [notes, setNotes] = useState('')
-  // مفيش خانة ملاحظات في فورم تقييم الحصة (اتشالت بطلب الإدارة)
+  const [values, setValues] = useState<SessionEvalValues>(EMPTY_EVAL)
+  const [missing, setMissing] = useState<string[]>([])
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [pending, start] = useTransition()
   const [q, setQ] = useState('')
@@ -71,9 +68,7 @@ export default function SessionEvalPage() {
     if (teacherId) list = list.filter((s) => s.teacher_id === teacherId)
     const qq = q.trim().toLowerCase()
     if (qq) {
-      list = list.filter(
-        (s) => s.name.toLowerCase().includes(qq) || String(s.code || '').toLowerCase().includes(qq)
-      )
+      list = list.filter((s) => s.name.toLowerCase().includes(qq) || String(s.code || '').toLowerCase().includes(qq))
     }
     return list.slice(0, 80)
   }, [students, teacherId, q])
@@ -87,24 +82,38 @@ export default function SessionEvalPage() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
+    const miss = [...(teacherId ? [] : ['المعلم']), ...missingFields(values)]
+    setMissing(miss)
+    if (miss.length) {
+      setMsg({ type: 'err', text: 'كمّل الحقول الناقصة' })
+      return
+    }
     setMsg(null)
     const fd = new FormData()
     fd.set('teacher_id', teacherId)
     fd.set('student_id', studentId)
     fd.set('session_date', sessionDate)
     fd.set('attendance_id', attendanceId)
-    fd.set('camera', camera)
-    fd.set('performance', String(performance))
-    fd.set('quality', String(quality))
-    fd.set('notes', notes)
+    fd.set('presence', String(values.presence))
+    fd.set('camera', String(values.camera))
+    fd.set('interaction', String(values.interaction))
+    fd.set('performance', String(values.performance))
+    fd.set('quality', String(values.quality))
+    fd.set('memorization', String(values.work.memorization))
+    fd.set('tajweed', String(values.work.tajweed))
+    fd.set('review', String(values.work.review))
+    fd.set('homework', String(values.work.homework))
+    fd.set('notes', values.notes)
     start(async () => {
-      const r = await saveSessionTeacherEval(fd)
+      const r: any = await saveSessionTeacherEval(fd)
       if (r?.error) {
         setMsg({ type: 'err', text: r.error })
+        if (Array.isArray(r.missing)) setMissing(r.missing)
         return
       }
-      setMsg({ type: 'ok', text: (r as any)?.message || 'تم الحفظ' })
-      setNotes('')
+      setMsg({ type: 'ok', text: r?.message || 'تم الحفظ' })
+      setValues({ ...EMPTY_EVAL, work: { ...EMPTY_EVAL.work } })
+      setMissing([])
       setAttendanceId('')
       await load()
     })
@@ -121,7 +130,7 @@ export default function SessionEvalPage() {
             تقييم حصة المعلم
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            كاميرا · أداء · جودة — للإدارة والإشراف
+            حضور · كاميرا · تفاعل · أداء · جودة · عمل الطالب
           </p>
         </div>
       </header>
@@ -188,50 +197,22 @@ export default function SessionEvalPage() {
             <input type="date" value={sessionDate} onChange={(e) => setSessionDate(e.target.value)} className="input" required />
           </div>
 
-          <div>
-            <label className="text-[11px] font-bold block mb-1">الكاميرا</label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {CAMERA_STATES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCamera(c)}
-                  className="py-2 rounded-xl text-[11px] font-bold"
-                  style={{
-                    background: camera === c ? cameraColor(c) : '#fff',
-                    color: camera === c ? '#fff' : '#3f4944',
-                    border: '1px solid #cde8dc',
-                  }}
-                >
-                  {c}
-                </button>
-              ))}
+          <SessionEvalFields values={values} onChange={setValues} disabled={pending} />
+
+          {missing.length > 0 && (
+            <div className="rounded-xl p-3" style={{ background: '#fff4d6' }}>
+              <p className="text-[12px] font-bold mb-1.5" style={{ color: '#755b1b' }}>
+                ناقص:
+              </p>
+              <ul className="space-y-1">
+                {missing.map((m) => (
+                  <li key={m} className="text-[12px]" style={{ color: '#755b1b' }}>
+                    • {m}
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
-
-          <div>
-            <label className="text-[11px] font-bold block mb-1">الأداء ({performance}/5)</label>
-            <input
-              type="range"
-              min={1}
-              max={5}
-              value={performance}
-              onChange={(e) => setPerformance(Number(e.target.value))}
-              className="w-full"
-            />
-          </div>
-
-          <div>
-            <label className="text-[11px] font-bold block mb-1">الجودة ({quality}/5)</label>
-            <input
-              type="range"
-              min={1}
-              max={5}
-              value={quality}
-              onChange={(e) => setQuality(Number(e.target.value))}
-              className="w-full"
-            />
-          </div>
+          )}
 
           {msg && (
             <p className="text-[13px] font-bold text-center" style={{ color: msg.type === 'ok' ? '#176b52' : '#ba1a1a' }}>
@@ -249,6 +230,7 @@ export default function SessionEvalPage() {
           <div className="space-y-2">
             {history.map((h) => {
               const d = h.details || {}
+              const work = d.student_work || {}
               return (
                 <div key={h.id} className="card p-3 text-[12px]">
                   <p className="font-bold text-[13px]">
@@ -256,15 +238,17 @@ export default function SessionEvalPage() {
                     {d.student_name ? ` · ${d.student_name}` : ''}
                   </p>
                   <p style={{ color: '#6f7974' }}>
-                    {d.session_date} · كاميرا: {d.camera} · أداء {d.performance}/5 · جودة {d.quality}/5 · تفاعل{' '}
-                    {d.interaction ?? '—'}
-                    {d.interaction ? '/5' : ''} · درجة {d.score ?? '—'}
+                    {d.session_date} · كاميرا: {d.camera} · تفاعل {d.interaction ?? '—'} · أداء {d.performance}/5 · جودة{' '}
+                    {d.quality}/5
+                  </p>
+                  <p style={{ color: '#6f7974' }}>
+                    عمل الطالب: حفظ {work.memorization ?? '—'} · تجويد {work.tajweed ?? '—'} · مراجعة {work.review ?? '—'} ·
+                    واجب {work.homework ?? '—'} · درجة {d.score ?? '—'}
                   </p>
                   {d.notes && <p className="mt-0.5">{d.notes}</p>}
                   <p className="text-[10px] mt-1" style={{ color: '#6f7974' }}>
                     {d.evaluator_role === 'supervisor' ? 'إشراف' : 'إدارة'}
-                    {d.evaluator_name ? ` · ${d.evaluator_name}` : ''} ·{' '}
-                    {h.created_at?.slice(0, 16)?.replace('T', ' ')}
+                    {d.evaluator_name ? ` · ${d.evaluator_name}` : ''} · {h.created_at?.slice(0, 16)?.replace('T', ' ')}
                   </p>
                 </div>
               )
