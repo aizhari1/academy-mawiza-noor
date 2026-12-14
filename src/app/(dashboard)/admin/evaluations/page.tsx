@@ -75,7 +75,7 @@ export default async function EvaluationsPage() {
               : ''}
           </p>
           <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
-            الدرجة = متوسط كل معايير التقييم وقت الحفظ
+            الدرجة = متوسط الأداء والجودة وقت الحفظ
           </p>
           <div className="space-y-2">
             {sessionRatings.map((r) => (

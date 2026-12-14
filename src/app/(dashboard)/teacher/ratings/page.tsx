@@ -184,7 +184,7 @@ export default async function TeacherRatingsPage() {
 
           <h2 className="text-[14px] font-bold mt-5 mb-1">تقييمات الحصص</h2>
           <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
-            الدرجة = متوسط كل معايير التقييم وقت الحفظ
+            الدرجة = متوسط الأداء والجودة وقت الحفظ
           </p>
           <div className="space-y-2">
             {sessions.map((r) => (
