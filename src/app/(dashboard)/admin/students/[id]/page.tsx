@@ -30,7 +30,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
     .order('session_date', { ascending: false })
     .limit(10)
 
-  const { joinAr, tenure } = tenureLabel(student)
+  const { joinDate, joinAr, tenure } = tenureLabel(student)
 
   return (
     <div className="min-h-dvh bg-[#f5f0e8] max-w-lg mx-auto">
@@ -49,27 +49,35 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
 
       <main className="px-4 pb-28">
         <div className="bg-[#e8f7f0] rounded-2xl p-3.5 mb-3 border border-[#cde8dc]">
-          <p className="text-[11px] font-bold mb-1" style={{ color: '#176b52' }}>
-            مدة الاشتراك (تلقائي)
-          </p>
-          <div className="flex justify-between items-end gap-2">
-            <div>
-              <p className="text-[12px]" style={{ color: '#6f7974' }}>
-                تاريخ الانضمام
-              </p>
-              <p className="text-[14px] font-bold" style={{ color: '#00513c' }}>
-                {joinAr}
-              </p>
+          {joinDate ? (
+            <p className="text-[11px] font-bold mb-1" style={{ color: '#176b52' }}>
+              مدة الاشتراك (تلقائي)
+            </p>
+          ) : null}
+          {joinDate ? (
+            <div className="flex justify-between items-end gap-2">
+              <div>
+                <p className="text-[12px]" style={{ color: '#6f7974' }}>
+                  تاريخ الانضمام
+                </p>
+                <p className="text-[14px] font-bold" style={{ color: '#00513c' }}>
+                  {joinAr}
+                </p>
+              </div>
+              <div className="text-left">
+                <p className="text-[12px]" style={{ color: '#6f7974' }}>
+                  بقاله
+                </p>
+                <p className="text-[16px] font-bold" style={{ color: '#176b52' }}>
+                  {tenure}
+                </p>
+              </div>
             </div>
-            <div className="text-left">
-              <p className="text-[12px]" style={{ color: '#6f7974' }}>
-                بقاله
-              </p>
-              <p className="text-[16px] font-bold" style={{ color: '#176b52' }}>
-                {tenure}
-              </p>
-            </div>
-          </div>
+          ) : (
+            <p className="text-[13px] font-bold" style={{ color: '#00513c' }}>
+              مفيش تاريخ انضمام مسجّل للطالب
+            </p>
+          )}
         </div>
 
         <div className="bg-white rounded-2xl p-4 shadow-sm mb-3 space-y-1.5 text-[13px]">

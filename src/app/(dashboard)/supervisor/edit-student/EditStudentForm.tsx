@@ -142,13 +142,23 @@ export function EditStudentForm({
         className="rounded-xl px-3 py-2.5 text-[12px]"
         style={{ background: '#e8f7f0', border: '1px solid #cde8dc' }}
       >
-        <p style={{ color: '#6f7974' }}>مدة الاشتراك (تلقائي · مش محتاج تحسبها كل شهر)</p>
-        <p className="font-bold mt-0.5" style={{ color: '#00513c' }}>
-          انضم: {joinAr}
-        </p>
-        <p className="font-bold text-[14px]" style={{ color: '#176b52' }}>
-          بقاله: {tenure}
-        </p>
+        {joinDate ? (
+          <p style={{ color: '#6f7974' }}>مدة الاشتراك (تلقائي · مش محتاج تحسبها كل شهر)</p>
+        ) : null}
+        {joinDate ? (
+          <>
+            <p className="font-bold mt-0.5" style={{ color: '#00513c' }}>
+              انضم: {joinAr}
+            </p>
+            <p className="font-bold text-[14px]" style={{ color: '#176b52' }}>
+              بقاله: {tenure}
+            </p>
+          </>
+        ) : (
+          <p className="font-bold mt-0.5" style={{ color: '#00513c' }}>
+            مفيش تاريخ انضمام مسجّل — حدده من الحقل تحت
+          </p>
+        )}
       </div>
 
       {msg && (
