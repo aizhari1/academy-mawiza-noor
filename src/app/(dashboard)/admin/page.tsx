@@ -114,7 +114,7 @@ export default async function AdminDashboard({
 
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
-      <header className="px-4 py-4 flex items-center justify-between">
+      <header className="px-4 py-4 flex items-center justify-between" style={{ paddingLeft: 56 }}>
         <div>
           <h1 className="text-[18px] font-bold" style={{ color: '#00513c' }}>
             لوحة الإدارة

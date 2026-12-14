@@ -90,7 +90,7 @@ export default async function TeacherDashboard() {
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-8 dash-page">
       <div className="px-4 pt-5 pb-6 dash-hero">
-        <div className="flex justify-between items-start text-white mb-5">
+        <div className="flex justify-between items-start text-white mb-5" style={{ paddingLeft: 56 }}>
           <div className="flex items-center gap-2">
             <Link
               href="/teacher/settings"
