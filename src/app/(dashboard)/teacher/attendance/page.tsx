@@ -56,7 +56,7 @@ export default async function TeacherAttendancePage() {
       <Link href="/teacher" className="text-[13px]" style={{ color: '#176b52' }}>
         ← رجوع
       </Link>
-      <div className="flex justify-between items-center mt-2 mb-1">
+      <div className="flex justify-between items-center mt-2 mb-1 top-safe">
         <h1 className="text-[18px] font-bold">سجل حصصي — {monthLabelAr(key)}</h1>
         <Link href="/teacher/session" className="btn-primary text-[12px] px-3 py-2">
           تحضير

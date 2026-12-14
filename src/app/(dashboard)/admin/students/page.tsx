@@ -46,7 +46,7 @@ export default async function StudentsPage({
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
       <header
-        className="sticky top-0 z-40 px-4 py-3 flex items-center justify-between backdrop-blur-md"
+        className="sticky top-0 z-40 px-4 py-3 flex items-center justify-between backdrop-blur-md top-safe"
         style={{ background: 'rgba(238,253,246,0.92)' }}
       >
         <div className="flex items-center gap-2">

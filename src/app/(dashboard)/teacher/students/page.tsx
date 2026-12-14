@@ -89,7 +89,7 @@ export default async function TeacherStudentsPage() {
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto">
-      <header className="px-4 py-3 flex items-center gap-3">
+      <header className="px-4 py-3 flex items-center gap-3 top-safe">
         <Link href="/teacher" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
           <span className="material-symbols-outlined">arrow_forward</span>
         </Link>

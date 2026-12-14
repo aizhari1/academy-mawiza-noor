@@ -279,6 +279,11 @@ html.dark .install-banner-inner {
 }
 html.dark .install-banner-btn { background: #e8d09a; color: #0b1612; }
 
+/* زر الوضع الليلي قاعد في الركن الشمال — أي هيدر صفحة لازم يبدأ بعده */
+.top-safe {
+  padding-left: 56px;
+}
+
 .theme-toggle-btn {
   position: fixed;
   top: max(10px, env(safe-area-inset-top));

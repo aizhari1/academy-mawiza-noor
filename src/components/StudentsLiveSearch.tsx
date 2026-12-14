@@ -84,9 +84,9 @@ export function StudentsLiveSearch({
               <p className="text-[11px] mt-0.5" style={{ color: '#6f7974' }}>
                 {s.code} · {s.teachers?.name || 'بدون معلم'}
               </p>
-              {s.tenure && (
+              {s.tenure && s.tenure !== 'غير محدد' && (
                 <p className="text-[11px] mt-0.5 font-medium" style={{ color: '#176b52' }}>
-                  منذ {s.tenure}
+                  {s.tenure === 'اليوم' ? 'انضم اليوم' : `منذ ${s.tenure}`}
                 </p>
               )}
             </div>

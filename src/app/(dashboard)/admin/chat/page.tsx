@@ -46,7 +46,7 @@ export default async function AdminChatPage({
 
   return (
     <div className="min-h-dvh max-w-lg mx-auto flex flex-col" style={{ background: '#eefdf6', height: '100dvh' }}>
-      <header className="px-4 py-3 flex items-center gap-3 shrink-0">
+      <header className="px-4 py-3 flex items-center gap-3 shrink-0 top-safe">
         <Link href="/admin" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
           <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
         </Link>

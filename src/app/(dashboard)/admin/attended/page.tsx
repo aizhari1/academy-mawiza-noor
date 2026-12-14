@@ -18,7 +18,7 @@ export default async function AttendedPage() {
     .limit(150)
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-12">
-      <header className="px-4 py-3 flex items-center gap-3">
+      <header className="px-4 py-3 flex items-center gap-3 top-safe">
         <Link href="/admin/more" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"><span className="material-symbols-outlined">arrow_forward</span></Link>
         <div><h1 className="text-[16px] font-bold">الحصص اللي حضروها</h1><p className="text-[11px]" style={{ color: '#6f7974' }}>أي حصة اتعلّمت حضور تظهر هنا. تقدر تحذف الحصة فقط — نص تقريرها بيتحفظ في سجل الأنشطة.</p></div>
       </header>
