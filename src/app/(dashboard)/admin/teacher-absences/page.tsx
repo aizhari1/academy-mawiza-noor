@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { logTeacherAbsence } from './actions'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,7 +38,7 @@ export default async function TeacherAbsencesPage() {
               <option value="" disabled>اختر المعلم</option>
               {(teachers ?? []).map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
             </select>
-            <input name="absence_date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="w-full rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: '#cde8dc' }} />
+            <ArabicDateField name="absence_date" defaultValue={new Date().toISOString().slice(0, 10)} />
             <input name="reason" placeholder="السبب (اختياري)" className="w-full rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: '#cde8dc' }} />
             <button type="submit" className="w-full py-3 rounded-2xl text-white text-[14px] font-bold" style={{ background: '#b45309' }}>تسجيل</button>
           </form>

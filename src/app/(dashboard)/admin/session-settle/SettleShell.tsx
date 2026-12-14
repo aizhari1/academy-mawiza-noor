@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { addTeacherSession, deleteAttendanceRow } from './actions'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 export type SettleStudent = {
   id: string
@@ -248,14 +249,7 @@ export function SettleShell({ initialStudents }: { initialStudents: SettleStuden
             <div className="flex gap-2 mt-3 items-end">
               <div className="flex-1">
                 <label className="text-[11px] font-bold">تاريخ حصة منسية</label>
-                <input
-                  type="date"
-                  value={newDate}
-                  max={cairoToday()}
-                  onChange={(e) => setNewDate(e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-[13px]"
-                  style={{ borderColor: '#176b52' }}
-                />
+                <ArabicDateField value={newDate} onChange={setNewDate} />
               </div>
               <button type="button" disabled={pending} onClick={add} className="btn-primary px-4 py-2 text-[12px]">
                 إضافة

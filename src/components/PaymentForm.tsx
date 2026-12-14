@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 type Student = {
   id: string
@@ -225,12 +226,7 @@ export function PaymentForm({
           <label className="block text-[11px] font-bold mb-1" style={{ color: '#3f4944' }}>
             التاريخ
           </label>
-          <input
-            name="payment_date"
-            type="date"
-            defaultValue={defaultDate}
-            className="w-full rounded-xl border px-3 py-2.5 text-[13px]"
-            style={{ borderColor: '#cde8dc' }}
+          <ArabicDateField name="payment_date" defaultValue={defaultDate}
           />
         </div>
       </div>

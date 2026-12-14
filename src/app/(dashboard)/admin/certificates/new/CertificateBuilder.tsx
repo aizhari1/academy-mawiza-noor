@@ -16,6 +16,7 @@ import {
   type Gender,
   type TemplateKey,
 } from '@/lib/certificates'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 type Stu = { id: string; code: string; name: string; phone: string | null; teacher: string }
 
@@ -266,13 +267,7 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
             set('message', e.target.value)
           }}
         />
-        <input
-          className={input}
-          style={bd}
-          type="date"
-          value={d.issueDate}
-          onChange={(e) => set('issueDate', e.target.value)}
-        />
+        <ArabicDateField value={d.issueDate} onChange={(v) => set('issueDate', v)} />
         <input
           className={input}
           style={bd}

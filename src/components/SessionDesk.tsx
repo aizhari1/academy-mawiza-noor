@@ -8,6 +8,7 @@ import { saveSessionTeacherEval } from '@/app/(dashboard)/admin/session-eval/act
 import { logTeacherAbsence } from '@/app/(dashboard)/admin/teacher-absences/actions'
 import { todayKey } from '@/lib/dues'
 import SessionEvalFields, { Chip, EMPTY_EVAL, missingFields, type SessionEvalValues } from '@/components/SessionEvalFields'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 type Student = {
   id: string
@@ -252,7 +253,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
 
           <div>
             <label className="text-[11px] font-bold block mb-1">تاريخ الحصة</label>
-            <input type="date" value={sessionDate} onChange={(e) => setSessionDate(e.target.value)} className="input w-full" required />
+            <ArabicDateField value={sessionDate} onChange={setSessionDate} />
           </div>
 
           <SessionEvalFields values={values} onChange={setValues} disabled={pending} />

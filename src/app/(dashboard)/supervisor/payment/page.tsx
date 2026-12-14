@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { PAYMENT_METHODS } from '@/lib/payment-methods'
 import { supervisorRecordPayment } from './actions'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,10 +47,8 @@ export default async function SupervisorPaymentPage() {
               </option>
             ))}
           </select>
-          <div className="grid grid-cols-2 gap-2">
-            <input name="amount" type="number" min={1} step={1} required placeholder="المبلغ" className="rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: '#cde8dc' }} />
-            <input name="payment_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} className="rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: '#cde8dc' }} />
-          </div>
+          <input name="amount" type="number" min={1} step={1} required placeholder="المبلغ" className="w-full rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: '#cde8dc' }} />
+          <ArabicDateField name="payment_date" defaultValue={new Date().toISOString().slice(0, 10)} />
           <select name="method" required className="w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white" style={{ borderColor: '#cde8dc' }} defaultValue="تحويل_بنكي">
             {PAYMENT_METHODS.map((m) => (
               <option key={m.id} value={m.id}>{m.label}</option>

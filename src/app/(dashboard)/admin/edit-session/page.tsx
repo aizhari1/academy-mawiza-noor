@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { updateSessionNum } from './actions'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,7 +45,7 @@ export default async function EditSessionPage() {
             <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
               {s.code} · {s.teachers?.name || '—'} · باقة {s.monthly_sessions || '—'}
             </p>
-            <form action={updateSessionNum} className="grid grid-cols-3 gap-2 items-end">
+            <form action={updateSessionNum} className="grid grid-cols-2 gap-2 items-end">
               <input type="hidden" name="student_id" value={s.id} />
               <div>
                 <label className="text-[10px]" style={{ color: '#6f7974' }}>
@@ -59,18 +60,6 @@ export default async function EditSessionPage() {
                   style={{ borderColor: '#cde8dc' }}
                 />
               </div>
-              <div>
-                <label className="text-[10px]" style={{ color: '#6f7974' }}>
-                  التاريخ
-                </label>
-                <input
-                  name="last_session_date"
-                  type="date"
-                  defaultValue={s.last_session_date ? String(s.last_session_date).slice(0, 10) : ''}
-                  className="w-full rounded-lg border px-2 py-1.5 text-[12px]"
-                  style={{ borderColor: '#cde8dc' }}
-                />
-              </div>
               <button
                 type="submit"
                 className="rounded-lg py-2 text-[12px] font-bold text-white"
@@ -78,6 +67,15 @@ export default async function EditSessionPage() {
               >
                 حفظ
               </button>
+              <div className="col-span-2">
+                <label className="text-[10px]" style={{ color: '#6f7974' }}>
+                  التاريخ
+                </label>
+                <ArabicDateField
+                  name="last_session_date"
+                  defaultValue={s.last_session_date ? String(s.last_session_date).slice(0, 10) : ''}
+                />
+              </div>
             </form>
           </div>
         ))}

@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { addTrial } from './actions'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,20 +64,13 @@ export default async function TrialsPage() {
                 </option>
               ))}
             </select>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                name="phone"
-                placeholder="هاتف ولي الأمر"
-                className="rounded-xl border px-3 py-2.5 text-[13px]"
-                style={{ borderColor: '#cde8dc' }}
-              />
-              <input
-                name="trial_date"
-                type="date"
-                className="rounded-xl border px-3 py-2.5 text-[13px]"
-                style={{ borderColor: '#cde8dc' }}
-              />
-            </div>
+            <input
+              name="phone"
+              placeholder="هاتف ولي الأمر"
+              className="w-full rounded-xl border px-3 py-2.5 text-[13px]"
+              style={{ borderColor: '#cde8dc' }}
+            />
+            <ArabicDateField name="trial_date" />
             <input
               name="notes"
               placeholder="ملاحظات / رابط الحلقة"

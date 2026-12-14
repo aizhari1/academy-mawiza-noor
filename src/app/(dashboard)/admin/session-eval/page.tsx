@@ -6,6 +6,7 @@ import { saveSessionTeacherEval } from './actions'
 import Link from 'next/link'
 import { todayKey } from '@/lib/dues'
 import SessionEvalFields, { EMPTY_EVAL, missingFields, type SessionEvalValues } from '@/components/SessionEvalFields'
+import { ArabicDateField } from '@/components/ArabicDateField'
 
 type Teacher = { id: string; name: string }
 type Student = { id: string; name: string; code: string | null; teacher_id: string | null }
@@ -194,7 +195,7 @@ export default function SessionEvalPage() {
 
           <div>
             <label className="text-[11px] font-bold block mb-1">تاريخ الحصة</label>
-            <input type="date" value={sessionDate} onChange={(e) => setSessionDate(e.target.value)} className="input" required />
+            <ArabicDateField value={sessionDate} onChange={setSessionDate} />
           </div>
 
           <SessionEvalFields values={values} onChange={setValues} disabled={pending} />
