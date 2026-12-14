@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { saveSessionTeacherEval } from './actions'
 import Link from 'next/link'
 import { todayKey } from '@/lib/dues'
+import { CAMERA_STATES, cameraColor } from '@/lib/camera'
 
 type Teacher = { id: string; name: string }
 type Student = { id: string; name: string; code: string | null; teacher_id: string | null }
@@ -29,7 +30,8 @@ export default function SessionEvalPage() {
   const [studentId, setStudentId] = useState('')
   const [sessionDate, setSessionDate] = useState(todayKey())
   const [attendanceId, setAttendanceId] = useState('')
-  const [camera, setCamera] = useState<'مفتوحة' | 'مغلقة' | 'جزئي'>('مفتوحة')
+  const [camera, setCamera] = useState<(typeof CAMERA_STATES)[number]>('مفتوحة')
+  const [interaction, setInteraction] = useState(4)
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
   const [notes, setNotes] = useState('')
@@ -94,6 +96,7 @@ export default function SessionEvalPage() {
     fd.set('camera', camera)
     fd.set('performance', String(performance))
     fd.set('quality', String(quality))
+    fd.set('interaction', String(interaction))
     fd.set('notes', notes)
     start(async () => {
       const r = await saveSessionTeacherEval(fd)
@@ -119,7 +122,7 @@ export default function SessionEvalPage() {
             تقييم حصة المعلم
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            كاميرا · أداء · جودة — للإدارة والإشراف
+            كاميرا · أداء · جودة · تفاعل — للإدارة والإشراف
           </p>
         </div>
       </header>
@@ -188,21 +191,41 @@ export default function SessionEvalPage() {
 
           <div>
             <label className="text-[11px] font-bold block mb-1">الكاميرا</label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(['مفتوحة', 'جزئي', 'مغلقة'] as const).map((c) => (
+            <div className="grid grid-cols-4 gap-1.5">
+              {CAMERA_STATES.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setCamera(c)}
-                  className="py-2 rounded-xl text-[12px] font-bold"
+                  className="py-2 rounded-xl text-[11px] font-bold"
                   style={{
-                    background:
-                      camera === c ? (c === 'مغلقة' ? '#ba1a1a' : c === 'جزئي' ? '#d49a35' : '#176b52') : '#fff',
+                    background: camera === c ? cameraColor(c) : '#fff',
                     color: camera === c ? '#fff' : '#3f4944',
                     border: '1px solid #cde8dc',
                   }}
                 >
                   {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-bold block mb-1">التفاعل مع الطالب ({interaction}/5)</label>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setInteraction(n)}
+                  className="py-2 rounded-xl text-[12px] font-bold"
+                  style={{
+                    background: interaction === n ? '#176b52' : '#fff',
+                    color: interaction === n ? '#fff' : '#3f4944',
+                    border: '1px solid #cde8dc',
+                  }}
+                >
+                  {n}
                 </button>
               ))}
             </div>
@@ -263,7 +286,9 @@ export default function SessionEvalPage() {
                     {d.student_name ? ` · ${d.student_name}` : ''}
                   </p>
                   <p style={{ color: '#6f7974' }}>
-                    {d.session_date} · كاميرا: {d.camera} · أداء {d.performance}/5 · جودة {d.quality}/5
+                    {d.session_date} · كاميرا: {d.camera} · أداء {d.performance}/5 · جودة {d.quality}/5 · تفاعل{' '}
+                    {d.interaction ?? '—'}
+                    {d.interaction ? '/5' : ''} · درجة {d.score ?? '—'}
                   </p>
                   {d.notes && <p className="mt-0.5">{d.notes}</p>}
                   <p className="text-[10px] mt-1" style={{ color: '#6f7974' }}>

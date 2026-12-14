@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { serviceClient } from '@/lib/supabase/service'
 import { currentMonthKey } from '@/lib/dues'
+import { CAMERA_STATES } from '@/lib/camera'
 
 async function actor() {
   const supabase = await createClient()
@@ -29,12 +30,14 @@ export async function saveSessionTeacherEval(formData: FormData) {
     const camera = String(formData.get('camera') || '').trim()
     const performance = Math.min(5, Math.max(1, Math.round(Number(formData.get('performance') || 3))))
     const quality = Math.min(5, Math.max(1, Math.round(Number(formData.get('quality') || 3))))
+    const interactionRaw = String(formData.get('interaction') || '').trim()
+    const interaction = interactionRaw ? Math.min(5, Math.max(1, Math.round(Number(interactionRaw)))) : null
     const notes = String(formData.get('notes') || '').trim() || null
 
     if (!teacherId) return { error: 'اختَر المعلم' }
     if (!sessionDate) return { error: 'اختَر تاريخ الحصة' }
-    if (!['مفتوحة', 'مغلقة', 'جزئي'].includes(camera)) {
-      return { error: 'حدّد حالة الكاميرا (مفتوحة / مغلقة / جزئي)' }
+    if (!(CAMERA_STATES as readonly string[]).includes(camera)) {
+      return { error: `حدّد حالة الكاميرا (${CAMERA_STATES.join(' / ')})` }
     }
 
     let sb: any
@@ -53,6 +56,8 @@ export async function saveSessionTeacherEval(formData: FormData) {
       studentName = st?.name || null
     }
 
+    // الدرجة زي أشبال بالظبط: متوسط الأداء والجودة. التفاعل بيتخزن رقم ويدخل في درجة
+    // الإشراف في التقرير التراكمي، مش في الدرجة المحفوظة — عشان الأرقام تفضل متطابقة بين المشروعين.
     const avg = Math.round(((performance + quality) / 2) * 10) / 10
 
     const { error } = await sb.from('activity_log').insert({
@@ -70,6 +75,8 @@ export async function saveSessionTeacherEval(formData: FormData) {
         camera,
         performance,
         quality,
+        // التفاعل بيتخزن رقم عشان يدخل في درجة الإشراف، مش نص في الملاحظات
+        interaction,
         score: avg,
         notes,
         evaluator_role: a.role,
@@ -82,10 +89,13 @@ export async function saveSessionTeacherEval(formData: FormData) {
     revalidatePath('/admin/session-eval')
     revalidatePath('/admin/teacher-eval')
     revalidatePath('/admin/evaluations')
+    revalidatePath('/admin/cumulative')
     revalidatePath('/supervisor')
     return {
       success: true,
-      message: `تم تقييم حصة ${teacher.name} · كاميرا ${camera} · أداء ${performance} · جودة ${quality}`,
+      message: `تم تقييم حصة ${teacher.name} · كاميرا ${camera} · أداء ${performance} · جودة ${quality}${
+        interaction ? ` · تفاعل ${interaction}` : ''
+      }`,
     }
   } catch (e: any) {
     return { error: e?.message || 'خطأ غير متوقع' }
