@@ -113,6 +113,7 @@ export async function updateSession(request: NextRequest) {
         const supervisorAllowed =
           pathname.startsWith('/admin/notes') ||
           pathname.startsWith('/admin/students') ||
+          pathname.startsWith('/admin/session-desk') ||
           pathname.startsWith('/admin/finance') ||
           pathname.startsWith('/admin/fixed-schedule') ||
           pathname.startsWith('/admin/schedule') ||

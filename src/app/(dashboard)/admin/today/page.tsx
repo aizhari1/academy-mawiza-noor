@@ -63,7 +63,11 @@ export default async function TodayPage() {
           const st = status.get(e.student_id)
           const zoom = zoomOf(e.notes)
           return (
-            <div key={e.id} className="card p-3 text-[13px]">
+            <Link
+              key={e.id}
+              href={`/admin/session-desk?student=${e.student_id}${e.start_time ? `&time=${String(e.start_time).slice(0, 5)}` : ''}`}
+              className="card p-3 text-[13px] block"
+            >
               <div className="flex justify-between">
                 <p className="font-bold">{e.students?.name || '—'}</p>
                 <span className="font-bold" style={{ color: '#176b52' }} dir="ltr">
@@ -86,7 +90,10 @@ export default async function TodayPage() {
                   </a>
                 )}
               </div>
-            </div>
+              <p className="text-[11px] mt-1" style={{ color: '#176b52' }}>
+                افتح مكتب الحلقة ←
+              </p>
+            </Link>
           )
         })}
         {(!entries || entries.length === 0) && (
