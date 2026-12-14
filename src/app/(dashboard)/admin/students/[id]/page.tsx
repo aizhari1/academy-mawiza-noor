@@ -85,13 +85,21 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
             <b>الحالة:</b> {student.status}
           </p>
           <p>
-            <b>المعلم:</b> {(student as any).teachers?.name || '—'}
+            <b>المعلم:</b> {(student as any).teachers?.name || 'بدون معلم'}
           </p>
           <p>
-            <b>الهاتف:</b> {student.phone || '—'}
+            <b>الهاتف:</b> {student.phone || 'مفيش رقم مسجّل'}
           </p>
           <p>
-            <b>الباقة:</b> {student.monthly_sessions || '—'} حصة · {student.price_per_session || '—'} ج
+            <b>الباقة:</b>{' '}
+            {student.monthly_sessions ? (
+              <>
+                {student.monthly_sessions} حصة
+                {student.price_per_session ? ` · ${student.price_per_session} ج` : ''}
+              </>
+            ) : (
+              'مفيش باقة محددة'
+            )}
           </p>
           <p>
             <b>آخر حصة:</b>{' '}
@@ -99,7 +107,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
               ? student.monthly_sessions
                 ? `${displaySessionInPackage(student.last_session_num, student.monthly_sessions)} من ${student.monthly_sessions}`
                 : student.last_session_num
-              : '—'}
+              : 'مفيش حصص مسجّلة'}
           </p>
           <p>
             <b>المستحق:</b>{' '}
