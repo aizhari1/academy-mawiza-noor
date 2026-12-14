@@ -23,6 +23,7 @@ const money = (n: number) =>
 
 export default function NewStudentPage() {
   const router = useRouter()
+  const [kind, setKind] = useState<'new' | 'trial' | null>(null)
   const [step, setStep] = useState(1)
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [packages, setPackages] = useState<Pkg[]>([])
@@ -62,7 +63,7 @@ export default function NewStudentPage() {
 
   function choosePackage(id: string) {
     if (!id) {
-      setForm((f) => ({ ...f, package_id: '', subscription_type: 'شهري' }))
+      setForm((f) => ({ ...f, package_id: '', subscription_type: isTrial ? 'تجريبي' : 'شهري' }))
       return
     }
     const p = packages.find((x) => x.id === id)
@@ -97,23 +98,100 @@ export default function NewStudentPage() {
     setStep((s) => Math.min(3, s + 1))
   }
 
+  const isTrial = kind === 'trial'
+
+  // طالب جديد ولا حصة تجريبية؟ التجريبي مش بياخد سعر ولا باقة
+  useEffect(() => {
+    if (kind === 'trial') {
+      setForm((f) => ({
+        ...f,
+        status: 'تجريبي',
+        subscription_type: 'تجريبي',
+        package_id: '',
+        monthly_sessions: '1',
+        price_per_session: '0',
+        teacher_session_rate: '0',
+      }))
+      setStep(1)
+    } else if (kind === 'new') {
+      setForm((f) => ({
+        ...f,
+        status: f.status === 'تجريبي' ? 'نشط' : f.status,
+        subscription_type: f.subscription_type === 'تجريبي' ? 'شهري' : f.subscription_type,
+      }))
+      setStep(1)
+    }
+  }, [kind])
+
   function submit() {
     setError('')
-    if (!(Number(form.teacher_session_rate) > 0)) {
+    if (!isTrial && !(Number(form.teacher_session_rate) > 0)) {
       setError('اكتب سعر الحصة للمعلم (أكبر من صفر)')
       return
     }
-    if (!pkg && !(Number(form.price_per_session) > 0)) {
+    if (!isTrial && !pkg && !(Number(form.price_per_session) > 0)) {
       setError('اكتب سعر الحصة على ولي الأمر أو اختَر باقة')
       return
     }
     const fd = new FormData()
-    Object.entries(form).forEach(([k, v]) => fd.set(k, v))
+    const payload = {
+      ...form,
+      status: isTrial ? 'تجريبي' : form.status,
+      subscription_type: isTrial ? 'تجريبي' : form.subscription_type,
+    }
+    Object.entries(payload).forEach(([k, v]) => fd.set(k, v))
     startTransition(async () => {
       const res = await addStudent(fd)
       if (res.error) setError(res.error)
       else router.push('/admin/students')
     })
+  }
+
+  if (kind === null) {
+    return (
+      <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto">
+        <header className="px-4 py-3 flex items-center gap-3">
+          <Link
+            href="/admin/students"
+            className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"
+          >
+            <span className="material-symbols-outlined">arrow_forward</span>
+          </Link>
+          <h1 className="text-[16px] font-bold">إضافة طالب</h1>
+        </header>
+        <main className="px-4 space-y-3">
+          <p className="text-[12px]" style={{ color: '#6f7974' }}>
+            اختَر نوع الإضافة الأول
+          </p>
+          {(
+            [
+              { k: 'new' as const, icon: 'person_add', title: 'طالب جديد', desc: 'اشتراك شهري · باقة وسعر' },
+              { k: 'trial' as const, icon: 'bolt', title: 'حصة تجريبية', desc: 'من غير سعر ولا باقة' },
+            ]
+          ).map((o) => (
+            <button
+              key={o.k}
+              type="button"
+              onClick={() => setKind(o.k)}
+              className="w-full text-right flex items-center gap-3 bg-white rounded-2xl p-4 shadow-sm"
+            >
+              <span className="material-symbols-outlined text-[22px]" style={{ color: '#176b52' }}>
+                {o.icon}
+              </span>
+              <span className="flex-1">
+                <span className="block font-semibold text-[14px]">{o.title}</span>
+                <span className="block text-[11px]" style={{ color: '#6f7974' }}>
+                  {o.desc}
+                </span>
+              </span>
+              <span className="material-symbols-outlined text-[18px]" style={{ color: '#bec9c2' }}>
+                chevron_left
+              </span>
+            </button>
+          ))}
+        </main>
+      </div>
+    )
   }
 
   return (

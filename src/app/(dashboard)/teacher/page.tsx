@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { LogoutButton } from '@/components/LogoutButton'
 import { currentMonthKey, monthBounds, monthLabelAr } from '@/lib/dues'
 import { resolveTeacherForUser } from '@/lib/resolve-teacher'
 
@@ -100,9 +101,7 @@ export default async function TeacherDashboard() {
             >
               <span className="material-symbols-outlined text-[20px] text-white">settings</span>
             </Link>
-            <Link href="/login" className="text-[12px] opacity-80">
-              خروج
-            </Link>
+            <LogoutButton compact label="خروج" />
           </div>
           <div className="text-left">
             <h1 className="text-[18px] font-bold text-white">موعظة ونور</h1>

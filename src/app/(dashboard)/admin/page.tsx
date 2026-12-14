@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { LogoutButton } from '@/components/LogoutButton'
 import { ensureMonthArchived } from '@/app/actions/month-archive'
 import { monthLabelAr } from '@/lib/dues'
 import { getDuesSummary } from '@/lib/dues-engine'
@@ -133,9 +134,7 @@ export default async function AdminDashboard({
               settings
             </span>
           </Link>
-          <Link href="/login" className="text-[12px] font-bold" style={{ color: '#ba1a1a' }}>
-            خروج
-          </Link>
+          <LogoutButton compact label="خروج" />
         </div>
       </header>
 

@@ -62,10 +62,14 @@ export async function addStudent(formData: FormData) {
     pkgInfo = { id: pkg.id, name: pkg.name, price: Number(pkg.price) }
   }
   if (!(sessions > 0)) return { error: 'عدد الحصص غير صالح' }
-  if (!(perSession > 0)) return { error: 'سعر الحصة على ولي الأمر غير صالح' }
+  // الحصة التجريبية من غير سعر ولا باقة
+  const isTrial =
+    String(formData.get('status') || '') === 'تجريبي' ||
+    String(formData.get('subscription_type') || '') === 'تجريبي'
+  if (!isTrial && !(perSession > 0)) return { error: 'سعر الحصة على ولي الأمر غير صالح' }
 
   const teacherRate = Number(formData.get('teacher_session_rate'))
-  if (!(teacherRate > 0)) return { error: 'سعر الحصة للمعلم مطلوب (أكبر من صفر)' }
+  if (!isTrial && !(teacherRate > 0)) return { error: 'سعر الحصة للمعلم مطلوب (أكبر من صفر)' }
 
   const row = {
     name,
