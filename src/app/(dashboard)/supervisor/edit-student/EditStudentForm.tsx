@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { ArabicDateField } from '@/components/ArabicDateField'
 import { supervisorEditStudent } from './actions'
 import { tenureLabel } from '@/lib/student-tenure'
 
@@ -65,6 +66,7 @@ export function EditStudentForm({
   const [pending, startTransition] = useTransition()
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const { joinAr, tenure, joinDate } = tenureLabel(student)
+  const [joinDateValue, setJoinDateValue] = useState(joinDate || '')
 
   const [packageId, setPackageId] = useState(student.package_id || '')
   const [monthlySessions, setMonthlySessions] = useState(String(student.monthly_sessions ?? 8))
@@ -182,7 +184,7 @@ export function EditStudentForm({
       </Field>
 
       <Field label="تاريخ الانضمام">
-        <input name="join_date" type="date" defaultValue={joinDate || ''} className={inputCls} style={inputStyle} />
+        <ArabicDateField name="join_date" value={joinDateValue} onChange={setJoinDateValue} />
         <p className="text-[10px] mt-1" style={{ color: '#6f7974' }}>
           المدة فوق بتتحدّث لوحدها من التاريخ ده
         </p>
