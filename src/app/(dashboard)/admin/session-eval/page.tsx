@@ -35,6 +35,7 @@ export default function SessionEvalPage() {
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
   const [notes, setNotes] = useState('')
+  // مفيش خانة ملاحظات في فورم تقييم الحصة (اتشالت بطلب الإدارة)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [pending, start] = useTransition()
   const [q, setQ] = useState('')
@@ -254,14 +255,6 @@ export default function SessionEvalPage() {
               className="w-full"
             />
           </div>
-
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="input"
-            rows={2}
-            placeholder="ملاحظات على الحصة"
-          />
 
           {msg && (
             <p className="text-[13px] font-bold text-center" style={{ color: msg.type === 'ok' ? '#176b52' : '#ba1a1a' }}>

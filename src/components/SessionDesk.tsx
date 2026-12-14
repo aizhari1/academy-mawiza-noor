@@ -71,7 +71,6 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const [interaction, setInteraction] = useState(4)
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
-  const [notes, setNotes] = useState('')
   const [sessionDate, setSessionDate] = useState(todayKey())
 
   useEffect(() => {
@@ -159,7 +158,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     fd.set('quality', String(quality))
     fd.set('interaction', String(interaction))
     // التقييم مش بيكتب حضور ومش بيسجّل حصة: الحصة بتتسجل من شاشة الحضور بس
-    const extra = [notes.trim(), teacherPresent ? `المعلم: ${teacherPresent}` : ''].filter(Boolean).join(' · ')
+    const extra = teacherPresent ? `المعلم: ${teacherPresent}` : ''
     fd.set('notes', extra)
     start(async () => {
       const r = await saveSessionTeacherEval(fd)
@@ -350,14 +349,6 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
               ))}
             </div>
           </div>
-
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="input w-full"
-            rows={2}
-            placeholder="ملاحظة سريعة (اختياري)"
-          />
 
           <button type="submit" disabled={pending || !student.teacher_id} className="btn-primary w-full py-3.5 text-[14px]">
             {pending ? 'جاري الحفظ...' : 'حفظ تقييم الحلقة'}

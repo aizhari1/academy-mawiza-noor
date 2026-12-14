@@ -119,8 +119,60 @@ export function parseExtraCriteria(notes: string | null | undefined): { label: s
   return out
 }
 
+/**
+ * بيطلّع «التفاعل» من نص الملاحظة لو اتسجل نص مش رقم.
+ * التقييمات القديمة كانت بتكتب التفاعل جوه الملاحظة، وله خانه لوحده في الشاشة —
+ * فبننقله للخانه ونشيله من النص، عشان ما يبقاش فيه جوابين لنفس المعيار في كارت واحد.
+ */
+export function pullInteraction(notes: string | null): { interaction: number | null; notes: string | null } {
+  const t = String(notes || '')
+  if (!t) return { interaction: null, notes: null }
+  let found: number | null = null
+  const re = /(?:^|[·\n,،])\s*التفاعل\s*:?\s*(\d)\s*\/\s*5\s*/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(t))) {
+    const v = Number(m[1])
+    if (v >= 1 && v <= 5 && found == null) found = v
+  }
+  if (found == null) return { interaction: null, notes: t.trim() || null }
+  const cleaned = t
+    .replace(/التفاعل\s*:?\s*\d\s*\/\s*5/g, '')
+    .replace(/\s*·\s*/g, ' · ')
+    .replace(/^(?:\s*·\s*)+|(?:\s*·\s*)+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return { interaction: found, notes: cleaned || null }
+}
+
+/**
+ * بيشيل من نص الملاحظة أي معيار ليه مكان تاني في الكارت (زي «الحفظ 3/5»)،
+ * عشان المعيار ما يتعرضش مرتين في نفس الكارت.
+ */
+export function stripShownCriteria(notes: string | null, labels: string[]): string | null {
+  let t = String(notes || '')
+  if (!t.trim()) return null
+  for (const label of labels) {
+    const safe = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    t = t.replace(new RegExp(`${safe}\\s*:?\\s*\\d\\s*\\/\\s*5`, 'g'), '')
+  }
+  return (
+    t
+      .replace(/\s*·\s*/g, ' · ')
+      .replace(/^(?:\s*·\s*)+|(?:\s*·\s*)+$/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim() || null
+  )
+}
+
 export function mapSessionRating(row: any): SessionRating {
   const d = (row?.details || {}) as any
+  const stored = num(d.interaction)
+  const pulled = pullInteraction(txt(d.notes))
+  const interaction = stored ?? pulled.interaction
+  const rawNotes = pulled.interaction != null ? pulled.notes : txt(d.notes)
+  const extraCriteria = parseExtraCriteria(rawNotes)
+  // المعايير اللي ليها سطر لوحدها بتتشال من نص الملاحظة — مفيش معيار بيتعرض مرتين
+  const notes = stripShownCriteria(rawNotes, extraCriteria.map((c) => c.label))
   return {
     id: String(row?.id || ''),
     createdAt: String(row?.created_at || ''),
@@ -131,10 +183,10 @@ export function mapSessionRating(row: any): SessionRating {
     camera: txt(d.camera),
     performance: num(d.performance),
     quality: num(d.quality),
-    interaction: num(d.interaction),
+    interaction,
     score: num(d.score),
-    notes: txt(d.notes),
-    extraCriteria: parseExtraCriteria(d.notes),
+    notes,
+    extraCriteria,
     evaluatorName: txt(d.evaluator_name),
     evaluatorRole: txt(d.evaluator_role),
   }
