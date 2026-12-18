@@ -199,6 +199,8 @@ export function mapSessionRating(row: any): SessionRating {
     interaction,
     score: num(d.score),
     notes,
+    noteText: notes,
+    hasWork: Object.values(studentWork).some((v) => typeof v === 'number'),
     studentWork,
     extraCriteria,
     evaluatorName: txt(d.evaluator_name),
