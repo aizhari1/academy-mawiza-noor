@@ -7,6 +7,9 @@ import { cairoToday } from '@/lib/student-tenure'
 import { serviceClient } from '@/lib/supabase/service'
 import { fetchAll } from '@/lib/dues-engine'
 
+/**
+ * الكود الجديد = أكبر رقم موجود فعليًا + 1 (بنفس شكل أحدث كود: بادئة وعدد خانات).
+ */
 async function nextStudentCode(): Promise<string> {
   const rows = await fetchAll<{ id: string; code: string | null }>((from, to) =>
     serviceClient().from('students').select('id, code').order('id').range(from, to)
@@ -62,14 +65,10 @@ export async function addStudent(formData: FormData) {
     pkgInfo = { id: pkg.id, name: pkg.name, price: Number(pkg.price) }
   }
   if (!(sessions > 0)) return { error: 'عدد الحصص غير صالح' }
-  // الحصة التجريبية من غير سعر ولا باقة
-  const isTrial =
-    String(formData.get('status') || '') === 'تجريبي' ||
-    String(formData.get('subscription_type') || '') === 'تجريبي'
-  if (!isTrial && !(perSession > 0)) return { error: 'سعر الحصة على ولي الأمر غير صالح' }
+  if (!(perSession > 0)) return { error: 'سعر الحصة على ولي الأمر غير صالح' }
 
   const teacherRate = Number(formData.get('teacher_session_rate'))
-  if (!isTrial && !(teacherRate > 0)) return { error: 'سعر الحصة للمعلم مطلوب (أكبر من صفر)' }
+  if (!(teacherRate > 0)) return { error: 'سعر الحصة للمعلم مطلوب (أكبر من صفر)' }
 
   const row = {
     name,

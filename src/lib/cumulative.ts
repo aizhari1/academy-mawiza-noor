@@ -2,12 +2,24 @@ import { serviceClient } from '@/lib/supabase/service'
 import { createClient } from '@/lib/supabase/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { monthBounds } from '@/lib/dues'
-import { fetchAllRows } from '@/lib/fetch-all'
 import { CAMERA_STATES, cameraScore, emptyCameraCounts } from '@/lib/camera'
-import { criteriaList, CRITERIA_LABELS } from '@/lib/teacher-ratings'
 import { loadCumulativeConfig } from '@/lib/cumulative-config'
+import { fmtDate } from '@/lib/format'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
+
+async function fetchAll<T>(fn: (from: number, to: number) => PromiseLike<{ data: T[] | null }>) {
+  const out: T[] = []
+  let from = 0
+  while (true) {
+    const { data } = await fn(from, from + 999)
+    if (!data?.length) break
+    out.push(...data)
+    if (data.length < 1000) break
+    from += 1000
+  }
+  return out
+}
 
 /** يحوّل إجابات ولي الأمر لدرجة تقريبية 1–5 */
 function scoreParentAnswers(answers: Record<string, string> | null | undefined): number | null {
@@ -49,8 +61,7 @@ export type CumRow = {
   supN: number
   admin: number | null
   adminN: number
-  /** معايير تقييم الإدارة اللي متخزنة فعلاً — بأسمائها وقيمها */
-  crit: { key: string; label: string; value: number }[]
+  crit: { speed: number | null; commitment: number | null; attendance: number | null }
   sessionCrit: { performance: number | null; quality: number | null; interaction: number | null }
   /** تفصيل درجة الإشراف: كل معيار بقيمته ووزنه */
   supBreakdown: { label: string; value: number; weight: number }[]
@@ -92,10 +103,10 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
     sb = await createClient()
   }
   const config = await loadCumulativeConfig(sb)
-  const [teachersRes, students, logs, sessions] = await Promise.all([
+  const [{ data: teachers }, students, logs, sessions] = await Promise.all([
     sb.from('teachers').select('id, name').eq('is_active', true),
-    fetchAllRows<any>((f, t) => sb.from('students').select('id, teacher_id, status').order('id').range(f, t)),
-    fetchAllRows<any>((f, t) =>
+    fetchAll<any>((f, t) => sb.from('students').select('id, teacher_id, status').order('id').range(f, t)),
+    fetchAll<any>((f, t) =>
       sb
         .from('activity_log')
         .select('id, action, entity_id, details, created_at')
@@ -105,7 +116,7 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
         .order('id')
         .range(f, t)
     ),
-    fetchAllRows<any>((f, t) =>
+    fetchAll<any>((f, t) =>
       sb
         .from('attendance')
         .select('id, teacher_id')
@@ -119,7 +130,7 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
 
   const teacherOfStudent = new Map(students.map((s: any) => [s.id, s.teacher_id]))
   const T = new Map<string, any>(
-    ((teachersRes.data || []) as any[]).map((t: any) => [
+    (teachers || []).map((t: any) => [
       t.id,
       {
         id: t.id,
@@ -132,8 +143,7 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
         eN: 0,
         aSum: 0,
         aN: 0,
-        // معايير الإدارة: مجموع/عدد لكل مفتاح موجود في الداتا
-        critAcc: {} as Record<string, { sum: number; n: number }>,
+        cs: { speed: [0, 0], commitment: [0, 0], attendance: [0, 0] },
         perf: [0, 0],
         qual: [0, 0],
         inter: [0, 0],
@@ -167,7 +177,8 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
       const tid = teacherOfStudent.get(l.entity_id) || d.teacher_id
       const t = tid && T.get(tid)
       if (!t) continue
-      const scored = Number(d.score) > 0 ? Number(d.score) : scoreParentAnswers(d.answers)
+      const scored =
+        Number(d.score) > 0 ? Number(d.score) : scoreParentAnswers(d.answers)
       if (scored != null) {
         t.pSum += scored
         t.pN++
@@ -210,17 +221,22 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
           t.camScored++
         }
       }
-      if (d.notes) t.sessionNotes.push(`${d.session_date || ''}: ${d.notes}`)
+      if (d.notes)
+        t.sessionNotes.push(
+          `${d.session_date ? 'حصة ' + fmtDate(d.session_date, { day: 'numeric', month: 'long', year: 'numeric' }) + ' — ' : ''}` +
+            String(d.notes).replace(/ · /g, '، ').replace(/: /g, ' ')
+        )
     } else if (l.action === 'admin_teacher_eval') {
       const t = T.get(l.entity_id)
       if (t && Number(d.score)) {
         t.aSum += Number(d.score)
         t.aN++
-        // أي معيار متخزن في details.criteria بيدخل بحسابه — مش مفاتيح مفروضة من بره
-        for (const c of criteriaList(d.criteria)) {
-          const acc = (t.critAcc[c.key] = t.critAcc[c.key] || { sum: 0, n: 0 })
-          acc.sum += c.value
-          acc.n++
+        for (const k of ['speed', 'commitment', 'attendance'] as const) {
+          const v = Number(d.criteria?.[k])
+          if (v) {
+            t.cs[k][0] += v
+            t.cs[k][1]++
+          }
         }
         if (d.notes) t.notes.push(String(d.notes))
       }
@@ -263,14 +279,9 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
       if (supNorm != null) supNorm = Math.min(5, Math.max(0, supNorm))
 
       const admin = t.aN ? r1(t.aSum / t.aN) : null
-      const crit = Object.keys(t.critAcc).map((k) => ({
-        key: k,
-        label: CRITERIA_LABELS[k] || k,
-        value: r1(t.critAcc[k].sum / t.critAcc[k].n),
-      }))
       const lossRate = t.students ? Math.round(((t.withdrawn + t.paused) / t.students) * 100) : 0
       // درجة الكاميرا = متوسط أوزان الحالات (مفتوحة 100 · فتحت متأخر 75 · جزئي 50 · مغلقة 0)
-      const cameraRateVal = t.camScored ? Math.round(t.camScore / t.camScored) : null
+      const cameraRate = t.camScored ? Math.round(t.camScore / t.camScored) : null
       const cameraCounts: Record<string, number> = CAMERA_STATES.reduce(
         (m, k) => ((m[k] = Number(t.camCounts[k] || 0)), m),
         {} as Record<string, number>
@@ -313,13 +324,17 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
         supN,
         admin,
         adminN: t.aN,
-        crit,
+        crit: {
+          speed: avg(t.cs.speed),
+          commitment: avg(t.cs.commitment),
+          attendance: avg(t.cs.attendance),
+        },
         sessionCrit: { performance: perf, quality: qual, interaction: inter },
         supBreakdown: supParts,
         interaction: inter,
         cameraOpen: t.camOpen,
         cameraTotal: t.camTotal,
-        cameraRate: cameraRateVal,
+        cameraRate,
         cameraCounts,
         sessions: t.sessions,
         students: t.students,
@@ -349,6 +364,7 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
   for (const r of rows) if (r.composite != null) r.rank = ++n
   return rows
 }
+
 
 /**
  * درجات المعلمين لمصدر واحد: أي شاشة تانية عايزة تعرض تقييم معلم بتستدعي دي،

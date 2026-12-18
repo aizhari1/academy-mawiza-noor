@@ -3,17 +3,31 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { serviceClient } from '@/lib/supabase/service'
-import { countUnread, listUserNotifications } from '@/lib/notifications'
+import {
+  countUnread,
+  listUserNotifications,
+  generateTeacherSessionReminders,
+} from '@/lib/notifications'
 
-/** إشعارات المستخدم الحالي — قايمة + عدد غير المقروء */
 export async function getMyNotifications() {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { error: 'غير مصرح', items: [], unread: 0 }
+
+  // حدّث تذكيرات الحصص عند فتح الجرس (خفيف + آمن للتكرار)
   try {
-    const [items, unread] = await Promise.all([listUserNotifications(user.id, 50), countUnread(user.id)])
+    await generateTeacherSessionReminders()
+  } catch {
+    /* لا نكسر التحميل */
+  }
+
+  try {
+    const [items, unread] = await Promise.all([
+      listUserNotifications(user.id, 50),
+      countUnread(user.id),
+    ])
     return { items, unread }
   } catch (e: any) {
     return { error: e?.message || 'فشل التحميل', items: [], unread: 0 }
@@ -26,7 +40,8 @@ export async function markNotificationRead(id: string) {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { error: 'غير مصرح' }
-  const { error } = await serviceClient()
+  const sb = serviceClient()
+  const { error } = await sb
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
     .eq('id', id)
@@ -43,7 +58,8 @@ export async function markAllNotificationsRead() {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { error: 'غير مصرح' }
-  const { error } = await serviceClient()
+  const sb = serviceClient()
+  const { error } = await sb
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
     .eq('user_id', user.id)
@@ -54,14 +70,18 @@ export async function markAllNotificationsRead() {
   return { success: true }
 }
 
-/** تسجيل اشتراك Push للجهاز الحالي */
-export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+export async function savePushSubscription(sub: {
+  endpoint: string
+  keys: { p256dh: string; auth: string }
+}) {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { error: 'غير مصرح' }
-  if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) return { error: 'بيانات الاشتراك ناقصة' }
+  if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) {
+    return { error: 'بيانات الاشتراك ناقصة' }
+  }
   const sb = serviceClient()
   await sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
   const { error } = await sb.from('push_subscriptions').insert({
@@ -74,4 +94,13 @@ export async function savePushSubscription(sub: { endpoint: string; keys: { p256
   })
   if (error) return { error: error.message }
   return { success: true }
+}
+
+export async function runTeacherRemindersNow() {
+  try {
+    const stats = await generateTeacherSessionReminders()
+    return { success: true, stats }
+  } catch (e: any) {
+    return { error: e?.message || String(e) }
+  }
 }

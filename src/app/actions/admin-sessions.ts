@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { serviceClient } from '@/lib/supabase/service'
 import { requireAdmin } from '@/lib/courses'
 
-/** حذف حصة من الإدارة — بيمسح الصف دايمًا */
+
+/** حذف حصة من الإدارة — بيمسح الصف دايمًا ويظبط عدّاد الطالب */
 export async function adminDeleteSession(attendanceId: string) {
   try {
     const auth = await requireAdmin()
@@ -40,6 +41,7 @@ export async function adminDeleteSession(attendanceId: string) {
 
     let lastSessionNum: number | null = null
     if (row.student_id) {
+      // مستقل: حذف الإدارة لحصة من سجل المعلم ما بيغيّرش عدّاد الطالب (التعديل بيتم من شاشة التسوية)
       const { data: st } = await sb.from('students').select('last_session_num').eq('id', row.student_id).maybeSingle()
       lastSessionNum = Number(st?.last_session_num) || 0
     }

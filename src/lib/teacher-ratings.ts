@@ -4,15 +4,11 @@
  *
  * التقييم بيتسجّل في activity_log، وكل نوع تقييم ليه action مختلف:
  *   session_teacher_eval = تقييم حصة (إشراف أو إدارة): كاميرا · أداء · جودة · تفاعل
- *   admin_teacher_eval   = تقييم الإدارة بالمعايير: التزام · جودة التسميع · التواصل
- *   supervisor_eval      = نقاط إشراف (رقم واحد + ملاحظة)
+ *   admin_teacher_eval   = تقييم الإدارة بالمعايير: سرعة · التزام · حضور
+ *   supervisor_eval      = نقاط إشراف قديمة (رقم واحد + ملاحظة)
  *   parent_evaluation    = تقييم ولي الأمر، مربوط بالطالب مش بالمعلم
  *
  * قاعدة العرض: مفيش تقييم = null، والشاشة تكتب «—». مفيش صفر بدل غياب البيانات.
- *
- * ملاحظة على معايير الإدارة: الشاشة بتعرض المعايير اللي متخزنة فعلاً في
- * details.criteria. المعايير المعروفة ليها اسم عربي هنا، وأي معيار جديد بيتعرض
- * بمفتاحه زي ما هو — بدل ما نطبع «—» لمعيار مش بنسجله.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -28,15 +24,16 @@ export type SessionRating = {
   quality: number | null
   interaction: number | null
   score: number | null
+  /** الملاحظة الأصلية زي ما اتخزنت */
   notes: string | null
-  /** عمل الطالب: الحفظ · التجويد · المراجعة · الواجب — أرقام 1..5 أو null */
-  studentWork: { memorization: number | null; tajweed: number | null; review: number | null; homework: number | null }
-  /** الملاحظة بعد ما اتشال منها المعايير اللي ليها خانة — الجملة اللي فضلت */
+  /** اللي فضل من الملاحظة بعد ما اتشال منها كل حاجة ليها خانه — جملة قصيرة */
   noteText: string | null
-  /** التقييم فيه عمل طالب مخزّن كأرقام */
-  hasWork: boolean
-  /** معايير إضافية مكتوبة في ملاحظة التقييم (زي الحفظ والتجويد) — بتتعرض زي ما هي عشان الدرجة تبقى مفهومة */
+  /** معايير إضافية كانت مكتوبة في نص الملاحظة (الحفظ/التجويد/المراجعة/الواجب) */
   extraCriteria: { label: string; value: number }[]
+  /** حضور المعلم/الطالب اللي كان متسجل في نص الملاحظة */
+  presence: { teacher: string | null; student: string | null }
+  /** التقييم فيه عمل طالب مخزّن كأرقام (score_version 2) */
+  hasWork: boolean
   evaluatorName: string | null
   evaluatorRole: string | null
 }
@@ -47,9 +44,7 @@ export type AdminRating = {
   teacherId: string | null
   teacherName: string
   score: number | null
-  criteria: Record<string, number> | null
-  /** المعايير اللي متخزنة فعلاً، بترتيب ثابت وأسماء عربية */
-  criteriaList: { key: string; label: string; value: number }[]
+  criteria: { speed?: number; commitment?: number; attendance?: number } | null
   notes: string | null
 }
 
@@ -71,34 +66,6 @@ export type ParentRating = {
   answers: Record<string, string>
 }
 
-/** أسماء معايير تقييم الإدارة — اللي بنسجله في details.criteria */
-export const CRITERIA_LABELS: Record<string, string> = {
-  commitment: 'الالتزام',
-  quality: 'جودة التسميع',
-  communication: 'التواصل مع الأولياء',
-  speed: 'السرعة',
-  attendance: 'الحضور',
-}
-
-/** ترتيب العرض: معايير موعظة ونور الأول، وبعدين أي معيار تاني */
-const CRITERIA_ORDER = ['commitment', 'quality', 'communication', 'speed', 'attendance']
-
-/** بيحوّل details.criteria لعرض: المفاتيح اللي فيها رقم بس، بأسمائها */
-export function criteriaList(criteria: unknown): { key: string; label: string; value: number }[] {
-  if (!criteria || typeof criteria !== 'object') return []
-  const c = criteria as Record<string, unknown>
-  const keys = Object.keys(c).filter((k) => {
-    const n = Number(c[k])
-    return Number.isFinite(n) && n > 0
-  })
-  keys.sort((a, b) => {
-    const ia = CRITERIA_ORDER.indexOf(a)
-    const ib = CRITERIA_ORDER.indexOf(b)
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
-  })
-  return keys.map((k) => ({ key: k, label: CRITERIA_LABELS[k] || k, value: Number(c[k]) }))
-}
-
 function num(v: unknown): number | null {
   const n = Number(v)
   return Number.isFinite(n) && n > 0 ? n : null
@@ -109,83 +76,80 @@ function txt(v: unknown): string | null {
   return s ? s : null
 }
 
-/** بيقرأ المعايير الإضافية من نص الملاحظة (مثال: «الحفظ 1/5 · التجويد 1/5»). التفاعل ليه خانه لوحده. */
-export function parseExtraCriteria(notes: string | null | undefined): { label: string; value: number }[] {
-  const t = String(notes || '')
+/**
+ * بيفصل نص الملاحظة القديم لخانات.
+ * النسخة اللي في الإنتاج كانت بتحط التفاعل والمعايير الزيادة جوه نص الملاحظة،
+ * فبنسيبها في الخانة بتاعتها ونشيلها من النص، عشان ما تظهرش مرتين بإجابتين مختلفتين.
+ * اللي مالوش خانة (زي ملاحظة المشرف) بيفضل جملة قصيرة.
+ */
+export function parseNote(notes: string | null | undefined): {
+  interaction: number | null
+  extraCriteria: { label: string; value: number }[]
+  presence: { teacher: string | null; student: string | null }
+  rest: string | null
+} {
+  const raw = String(notes || '').trim()
+  const parts = raw.split(/\s*·\s*/).map((x) => x.trim()).filter(Boolean)
+  let interaction: number | null = null
+  const extraCriteria: { label: string; value: number }[] = []
+  let teacher: string | null = null
+  let student: string | null = null
+  const free: string[] = []
+
+  for (const seg of parts) {
+    const scored = seg.match(/^(.{2,24}?)\s*:?\s*(\d)\s*\/\s*5$/)
+    if (scored) {
+      const label = scored[1].trim()
+      const value = Number(scored[2])
+      if (/التفاعل/.test(label)) {
+        if (interaction == null) interaction = value
+      } else if (!extraCriteria.some((e) => e.label === label)) {
+        extraCriteria.push({ label, value })
+      }
+      continue
+    }
+    const t = seg.match(/^(?:حضور\s+)?المعلم\s*:\s*(.+)$/)
+    if (t) {
+      teacher = t[1].trim()
+      continue
+    }
+    const st = seg.match(/^(?:حضور\s+)?الطالب\s*:\s*(.+)$/)
+    if (st) {
+      student = st[1].trim()
+      continue
+    }
+    free.push(seg)
+  }
+
+  const presenceSentence = [teacher ? `المعلم ${teacher}` : '', student ? `الطالب ${student}` : '']
+    .filter(Boolean)
+    .join('، و')
+  const rest = [free.join(' · '), presenceSentence].filter(Boolean).join(' · ')
+
+  return { interaction, extraCriteria, presence: { teacher, student }, rest: rest || null }
+}
+
+const WORK_LABELS: { key: string; label: string }[] = [
+  { key: 'memorization', label: 'الحفظ' },
+  { key: 'tajweed', label: 'التجويد' },
+  { key: 'revision', label: 'المراجعة' },
+  { key: 'homework', label: 'الواجب' },
+]
+
+/** عمل الطالب المخزّن كأرقام — الأولوية له على أي حاجة مكتوبة في نص الملاحظة */
+function workCriteria(d: any): { label: string; value: number }[] {
   const out: { label: string; value: number }[] = []
-  const re = /([\u0621-\u064A][\u0621-\u064A\s]{0,20}?)\s*:?\s*(\d)\s*\/\s*5/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(t))) {
-    const label = m[1].trim()
-    const value = Number(m[2])
-    if (!label || label.includes('التفاعل')) continue
-    if (out.some((o) => o.label === label)) continue
-    out.push({ label, value })
+  for (const w of WORK_LABELS) {
+    const n = Number(d?.[w.key])
+    if (Number.isFinite(n) && n > 0) out.push({ label: w.label, value: n })
   }
   return out
 }
 
-/**
- * بيطلّع «التفاعل» من نص الملاحظة لو اتسجل نص مش رقم.
- * التقييمات القديمة كانت بتكتب التفاعل جوه الملاحظة، وله خانه لوحده في الشاشة —
- * فبننقله للخانه ونشيله من النص، عشان ما يبقاش فيه جوابين لنفس المعيار في كارت واحد.
- */
-export function pullInteraction(notes: string | null): { interaction: number | null; notes: string | null } {
-  const t = String(notes || '')
-  if (!t) return { interaction: null, notes: null }
-  let found: number | null = null
-  const re = /(?:^|[·\n,،])\s*التفاعل\s*:?\s*(\d)\s*\/\s*5\s*/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(t))) {
-    const v = Number(m[1])
-    if (v >= 1 && v <= 5 && found == null) found = v
-  }
-  if (found == null) return { interaction: null, notes: t.trim() || null }
-  const cleaned = t
-    .replace(/التفاعل\s*:?\s*\d\s*\/\s*5/g, '')
-    .replace(/\s*·\s*/g, ' · ')
-    .replace(/^(?:\s*·\s*)+|(?:\s*·\s*)+$/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim()
-  return { interaction: found, notes: cleaned || null }
-}
-
-/**
- * بيشيل من نص الملاحظة أي معيار ليه مكان تاني في الكارت (زي «الحفظ 3/5»)،
- * عشان المعيار ما يتعرضش مرتين في نفس الكارت.
- */
-export function stripShownCriteria(notes: string | null, labels: string[]): string | null {
-  let t = String(notes || '')
-  if (!t.trim()) return null
-  for (const label of labels) {
-    const safe = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    t = t.replace(new RegExp(`${safe}\\s*:?\\s*\\d\\s*\\/\\s*5`, 'g'), '')
-  }
-  return (
-    t
-      .replace(/\s*·\s*/g, ' · ')
-      .replace(/^(?:\s*·\s*)+|(?:\s*·\s*)+$/g, '')
-      .replace(/\s{2,}/g, ' ')
-      .trim() || null
-  )
-}
-
 export function mapSessionRating(row: any): SessionRating {
   const d = (row?.details || {}) as any
-  const stored = num(d.interaction)
-  const pulled = pullInteraction(txt(d.notes))
-  const interaction = stored ?? pulled.interaction
-  const rawNotes = pulled.interaction != null ? pulled.notes : txt(d.notes)
-  const w = (d.student_work && typeof d.student_work === 'object' ? d.student_work : {}) as any
-  const studentWork = {
-    memorization: num(w.memorization),
-    tajweed: num(w.tajweed),
-    review: num(w.review),
-    homework: num(w.homework),
-  }
-  const extraCriteria = parseExtraCriteria(rawNotes)
-  // المعايير اللي ليها سطر لوحدها بتتشال من نص الملاحظة — مفيش معيار بيتعرض مرتين
-  const notes = stripShownCriteria(rawNotes, extraCriteria.map((c) => c.label))
+  const parsed = parseNote(d.notes)
+  const work = workCriteria(d)
   return {
     id: String(row?.id || ''),
     createdAt: String(row?.created_at || ''),
@@ -196,29 +160,16 @@ export function mapSessionRating(row: any): SessionRating {
     camera: txt(d.camera),
     performance: num(d.performance),
     quality: num(d.quality),
-    interaction,
+    // لو التقييم مخزّن التفاعل كرقم نستخدمه، وإلا نقراه من نص الملاحظة القديم
+    interaction: num(d.interaction) ?? parsed.interaction,
     score: num(d.score),
-    notes,
-    noteText: notes,
-    hasWork: Object.values(studentWork).some((v) => typeof v === 'number'),
-    studentWork,
-    extraCriteria,
+    notes: txt(d.notes),
+    noteText: parsed.rest,
+    extraCriteria: work.length ? work : parsed.extraCriteria,
+    presence: parsed.presence,
+    hasWork: work.length > 0,
     evaluatorName: txt(d.evaluator_name),
     evaluatorRole: txt(d.evaluator_role),
-  }
-}
-
-export function mapAdminRating(row: any): AdminRating {
-  const d = (row?.details || {}) as any
-  return {
-    id: String(row?.id || ''),
-    createdAt: String(row?.created_at || ''),
-    teacherId: txt(row?.entity_id),
-    teacherName: txt(d.teacher_name) || 'معلم',
-    score: num(d.score),
-    criteria: d.criteria && typeof d.criteria === 'object' ? (d.criteria as Record<string, number>) : null,
-    criteriaList: criteriaList(d.criteria),
-    notes: txt(d.notes),
   }
 }
 
@@ -246,7 +197,7 @@ export async function loadSessionRatings(
   return (data || []).map(mapSessionRating)
 }
 
-/** تقييمات الإدارة بالمعايير لمعلم واحد */
+/** تقييمات الإدارة (سرعة/التزام/حضور) لمعلم واحد */
 export async function loadAdminRatings(sb: SupabaseClient, teacherId: string, limit = 20): Promise<AdminRating[]> {
   const { data } = await sb
     .from('activity_log')
@@ -255,10 +206,21 @@ export async function loadAdminRatings(sb: SupabaseClient, teacherId: string, li
     .eq('entity_id', teacherId)
     .order('created_at', { ascending: false })
     .limit(limit)
-  return (data || []).map(mapAdminRating)
+  return (data || []).map((row: any) => {
+    const d = (row?.details || {}) as any
+    return {
+      id: String(row?.id || ''),
+      createdAt: String(row?.created_at || ''),
+      teacherId: txt(row?.entity_id),
+      teacherName: txt(d.teacher_name) || 'معلم',
+      score: num(d.score),
+      criteria: (d.criteria && typeof d.criteria === 'object' ? d.criteria : null) as AdminRating['criteria'],
+      notes: txt(d.notes),
+    }
+  })
 }
 
-/** نقاط الإشراف لمعلم واحد */
+/** نقاط الإشراف القديمة لمعلم واحد */
 export async function loadSupervisionPoints(
   sb: SupabaseClient,
   teacherId: string,

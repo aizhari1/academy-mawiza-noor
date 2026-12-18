@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 export default async function CertificatesPage() {
   const auth = await requireStaff()
   if (!auth.ok) redirect('/login')
-  const role = String(auth.role || '')
+  const role = String(auth.role)
 
   const { data } = await serviceClient()
     .from('certificates')
@@ -23,9 +23,7 @@ export default async function CertificatesPage() {
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-16">
       <header className="px-4 py-3 flex items-center gap-3">
-        <Link href={role === 'admin' ? '/admin' : '/supervisor'} className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
-          <span className="material-symbols-outlined">arrow_forward</span>
-        </Link>
+        <Link href={role === 'admin' ? '/admin' : '/supervisor'} className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"><span className="material-symbols-outlined">arrow_forward</span></Link>
         <h1 className="text-[16px] font-bold flex-1">شهادات التقدير</h1>
       </header>
       <main className="px-4 space-y-3">
@@ -37,23 +35,14 @@ export default async function CertificatesPage() {
             <div className="flex justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-bold text-[14px] truncate">{c.student_name}</p>
-                <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                  {c.title} · {tname(c.template)} · {fmtArabicDate(c.issue_date)}
-                  {c.teacher_name ? ` · ${c.teacher_name}` : ''}
-                </p>
+                <p className="text-[11px]" style={{ color: '#6f7974' }}>{c.title} · {tname(c.template)} · {fmtArabicDate(c.issue_date)}{c.teacher_name ? ` · ${c.teacher_name}` : ''}</p>
               </div>
-              <span className={c.sent_at ? 'badge-ok' : 'badge-warn'}>
-                {c.sent_at ? `اتبعتت${c.sent_count > 1 ? ` ×${c.sent_count}` : ''}` : 'لم تُرسل'}
-              </span>
+              <span className={c.sent_at ? 'badge-ok' : 'badge-warn'}>{c.sent_at ? `اتبعتت${c.sent_count > 1 ? ` ×${c.sent_count}` : ''}` : 'لم تُرسل'}</span>
             </div>
             <CertRowActions id={c.id} name={c.student_name} gender={c.gender} phone={c.students?.phone || null} isAdmin={role === 'admin'} />
           </div>
         ))}
-        {rows.length === 0 && (
-          <p className="card p-6 text-center text-[13px]" style={{ color: '#6f7974' }}>
-            لسه ما اتعملتش شهادات
-          </p>
-        )}
+        {rows.length === 0 && <p className="card p-6 text-center text-[13px]" style={{ color: '#6f7974' }}>لسه ما اتعملتش شهادات</p>}
       </main>
     </div>
   )

@@ -41,7 +41,6 @@ function isStaffWorkPath(pathname: string): boolean {
   return false
 }
 
-/** صفحات الإدارة فقط — ممنوعة على الإشراف */
 function isAdminOnly(pathname: string): boolean {
   if (pathname === '/admin' || pathname === '/admin/') return true
   const blocked = [
@@ -59,9 +58,6 @@ function isAdminOnly(pathname: string): boolean {
     '/admin/more',
     '/admin/settings',
     '/admin/courses',
-    '/admin/recommendations',
-    '/admin/supervisors',
-    '/admin/cumulative',
   ]
   return blocked.some((p) => pathname === p || pathname.startsWith(p + '/'))
 }
@@ -69,9 +65,8 @@ function isAdminOnly(pathname: string): boolean {
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://plcynebifuyklfakzjyp.supabase.co'
-  const key =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_q1Vwrqpk0VzVLKOW0R_8IA_lUNwoTvr'
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://piozgpqznyclihxxsufj.supabase.co'
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_RI0oKv_w26IzocHkJmrWiw_cvaSQeW0'
 
   const pathname = request.nextUrl.pathname
   const isPublic =
@@ -79,11 +74,14 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/login') ||
     pathname.startsWith('/auth') ||
     pathname.startsWith('/evaluate') ||
-    pathname.startsWith('/certificate') ||
     pathname.startsWith('/student') ||
-    pathname.startsWith('/portal') ||
     pathname.startsWith('/app') ||
-    pathname.startsWith('/api/student-portal')
+    pathname.startsWith('/api/student-portal') ||
+    pathname.startsWith('/api/student-courses') ||
+    pathname.startsWith('/api/course-subscribe') ||
+    pathname.startsWith('/api/cron') ||
+    pathname.startsWith('/api/cert-asset') ||
+    pathname.startsWith('/certificate/')
 
   if (
     pathname.startsWith('/_next') ||
@@ -105,7 +103,7 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, {
               ...options,
-              maxAge: options?.maxAge ?? 60 * 60 * 24 * 30,
+              maxAge: options?.maxAge ?? ROLE_MAX_AGE,
               sameSite: 'lax',
               path: '/',
             })
@@ -114,16 +112,36 @@ export async function updateSession(request: NextRequest) {
       },
     })
 
-    const sessionPromise = supabase.auth.getSession()
-    const timeout = new Promise<{ data: { session: null } }>((resolve) =>
-      setTimeout(() => resolve({ data: { session: null } }), 1500)
-    )
-    const {
-      data: { session },
-    } = (await Promise.race([sessionPromise, timeout])) as any
-    const user = session?.user
+    let user: { id: string } | null = null
+    try {
+      const { data } = await supabase.auth.getUser()
+      user = data.user
+    } catch {
+      user = null
+    }
+    if (!user) {
+      try {
+        const { data } = await supabase.auth.getSession()
+        user = data.session?.user ?? null
+      } catch {
+        user = null
+      }
+    }
+
+    const hasAuthCookie = request.cookies
+      .getAll()
+      .some((c) => c.name.includes('auth-token') || c.name.startsWith('sb-'))
+    const roleCookie = request.cookies.get(ROLE_COOKIE)?.value || ''
+
+    // مسارات شغل الإشراف: لو فيه جلسة → عدّي مباشرة (ما ترجعش الرئيسية)
+    if (isStaffWorkPath(pathname) && (user || hasAuthCookie)) {
+      return supabaseResponse
+    }
 
     if (!user && !isPublic) {
+      if (hasAuthCookie || ['teacher', 'admin', 'supervisor', 'parent'].includes(roleCookie)) {
+        return supabaseResponse
+      }
       const redirectUrl = request.nextUrl.clone()
       redirectUrl.pathname = '/login'
       redirectUrl.search = ''
@@ -131,18 +149,22 @@ export async function updateSession(request: NextRequest) {
     }
 
     if (user && !isPublic) {
-      let role = request.cookies.get(ROLE_COOKIE)?.value || ''
+      let role = roleCookie
 
-      if (!role || !['admin', 'teacher', 'supervisor', 'parent'].includes(role)) {
+      const needsFreshRole =
+        !role || !['admin', 'teacher', 'supervisor', 'parent'].includes(role)
+
+      if (needsFreshRole) {
         try {
           const { data: profile } = await supabase
             .from('profiles')
             .select('role')
             .eq('id', user.id)
             .maybeSingle()
-          role = String(profile?.role || 'admin')
+          if (profile?.role) role = String(profile.role)
+          else if (!role) role = 'admin'
         } catch {
-          role = 'admin'
+          if (!role) role = 'admin'
         }
         supabaseResponse.cookies.set(ROLE_COOKIE, role, {
           maxAge: ROLE_MAX_AGE,
@@ -168,8 +190,8 @@ export async function updateSession(request: NextRequest) {
       if (pathname.startsWith('/admin')) {
         if (role === 'admin') {
           // ok
-        } else if (role === 'supervisor' && isStaffWorkPath(pathname) && !isAdminOnly(pathname)) {
-          // ok
+        } else if (role === 'supervisor') {
+          if (isAdminOnly(pathname)) return deny()
         } else {
           return deny()
         }
@@ -182,11 +204,6 @@ export async function updateSession(request: NextRequest) {
       if (pathname.startsWith('/supervisor') && role !== 'supervisor' && role !== 'admin') {
         return deny()
       }
-
-    }
-
-    if (!user && isPublic && request.cookies.get(ROLE_COOKIE)) {
-      supabaseResponse.cookies.set(ROLE_COOKIE, '', { maxAge: 0, path: '/' })
     }
   } catch {
     return NextResponse.next({ request })

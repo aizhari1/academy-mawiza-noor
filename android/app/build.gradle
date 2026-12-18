@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ashbal.islam'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.ashbal.islam"
+        minSdk 24
+        targetSdk 35
+        versionCode 10
+        versionName "1.0.9"
+    }
+
+    signingConfigs {
+        release {
+            def ks = file("${rootProject.projectDir}/keystore/ashbal-release.jks")
+            if (ks.exists()) {
+                storeFile ks
+                storePassword "ashbal2024release"
+                keyAlias "ashbal"
+                keyPassword "ashbal2024release"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            def ks = file("${rootProject.projectDir}/keystore/ashbal-release.jks")
+            if (ks.exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+        debug {
+            applicationIdSuffix ""
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

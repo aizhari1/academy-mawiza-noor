@@ -4,6 +4,7 @@ import { serviceClient } from '@/lib/supabase/service'
 export const runtime = 'nodejs'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+// طلب اشتراك من اللاندنج → pending لحد ما الإدارة تفعّله
 export async function POST(req: NextRequest) {
   let body: any
   try { body = await req.json() } catch { return NextResponse.json({ error: 'بيانات غير صالحة' }, { status: 400 }) }
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
   const name = String(body.name || '').trim().slice(0, 80)
   const phone = String(body.phone || '').replace(/[^\d+]/g, '').slice(0, 20)
   const code = String(body.code || '').trim().slice(0, 30)
-  if (body.website) return NextResponse.json({ ok: true })
+  if (body.website) return NextResponse.json({ ok: true }) // honeypot
   if (!UUID.test(courseId)) return NextResponse.json({ error: 'كورس غير صالح' }, { status: 400 })
   if (!code && (name.length < 2 || phone.length < 8)) return NextResponse.json({ error: 'اكتب الاسم ورقم الواتساب (أو كود الطالب)' }, { status: 400 })
 

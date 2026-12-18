@@ -31,6 +31,7 @@ function isAdminFabricatedNote(notes: string | null | undefined): boolean {
 
 type Svc = ReturnType<typeof serviceClient>
 
+/** عدد حصص المعلم مع الطالب في فترة تصفيته (من أول الشهر أو بعد آخر تسوية) — مش مربوط بباقة الطالب */
 async function teacherCountWithStudent(sb: any, teacherId: string, studentId: string): Promise<number> {
   try {
     const w = await teacherCountWindow(sb, { id: teacherId })
@@ -244,6 +245,8 @@ export async function recordAttendance(data: {
       await svcLookup.from('attendance').delete().in('id', existing.slice(1).map((r: any) => r.id))
     }
     if (willBePresent && sessionNum != null && Number(sessionNum) > 0) {
+      const { data: curSt } = await (svcLookup ?? supabase).from('students').select('last_session_num').eq('id', data.student_id).maybeSingle()
+      void curSt
       const finalNum = Number(sessionNum)
       await writeStudentPatch(svcLookup, supabase, data.student_id, { last_session_num: finalNum, last_session_date: today })
       sessionNum = finalNum
@@ -372,7 +375,32 @@ export async function getSessionPreview(studentId: string) {
     const prev = await maxSessionBefore(sb, studentId, today, stored)
     sessionNum = nextPackageSessionNum(prev, quota).next
   }
-  return { sessionNum, alreadyToday, lastSessionNum: stored, quota, today }
+  // آخر تقرير فعلي (مش تسوية إدارية) عشان الخانات تتملى منه والمعلم يعدّل بس
+  let lastReport: Record<string, any> | null = null
+  try {
+    const { data: recent } = await sb
+      .from('attendance')
+      .select(
+        'session_date, status, notes, new_memorization, recent_past, far_past, arabic_lang, tarbiya_note, sharii_note, hifz_from, hifz_to, muraja_from, muraja_to, tajweed_notes'
+      )
+      .eq('student_id', studentId)
+      .in('status', ['حاضر', 'متأخر'])
+      .order('session_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(15)
+    const row = (recent || []).find(
+      (r: any) =>
+        !isAdminFabricatedNote(r.notes) &&
+        (r.new_memorization || r.recent_past || r.far_past || r.hifz_from || r.muraja_from || r.tarbiya_note || r.sharii_note)
+    )
+    if (row) {
+      const { notes: _n, status: _s, ...fields } = row as any
+      lastReport = fields
+    }
+  } catch {
+    lastReport = null
+  }
+  return { sessionNum, alreadyToday, lastSessionNum: stored, quota, today, lastReport }
 }
 
 export async function deleteMySession(attendanceId: string) {

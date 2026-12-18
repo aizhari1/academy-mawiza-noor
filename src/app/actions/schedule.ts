@@ -3,6 +3,7 @@
 import { currentMonthKey, monthLabelAr } from '@/lib/dues'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { normalizeMeetingLink } from '@/lib/meeting-link'
 
 async function canManageSchedule() {
   const supabase = await createClient()
@@ -14,6 +15,18 @@ async function canManageSchedule() {
   return ['admin', 'supervisor'].includes(String(p?.role)) ? supabase : null
 }
 
+/** notes من غير رابط — الرابط بقى في عمود meeting_url */
+function notesWithoutLink(n: string): string {
+  return n.replace(/\s*\|?\s*ZOOM=\S+/g, '').trim()
+}
+
+/** بيقرأ الرابط من الفورم ويتحقق منه. رجوع { error } معناه مايتخزنش حاجة */
+function readMeetingLink(formData: FormData): { url?: string | null; error?: string } {
+  const r = normalizeMeetingLink(formData.get('zoom_link'))
+  if (r.error) return { error: r.error }
+  return { url: r.url }
+}
+
 export async function addFixedSchedule(formData: FormData) {
   const supabase = await canManageSchedule()
   if (!supabase) return { error: 'للإدارة والإشراف فقط' }
@@ -22,15 +35,15 @@ export async function addFixedSchedule(formData: FormData) {
   const day_of_week = Number(formData.get('day_of_week') || 0)
   const start_time = String(formData.get('start_time') || '') || null
   const duration_minutes = Number(formData.get('duration_minutes') || 30)
-  const zoom = String(formData.get('zoom_link') || '').trim()
-  const notesBase = String(formData.get('notes') || '').trim()
-  const notes = zoom ? `${notesBase}${notesBase ? ' | ' : ''}ZOOM=${zoom}` : notesBase || null
+  const link = readMeetingLink(formData)
+  if (link.error) return { error: link.error }
+  const notes = notesWithoutLink(String(formData.get('notes') || '')) || null
 
   if (day_of_week < 0 || day_of_week > 6) {
     return { error: 'اختر يوم الأسبوع' }
   }
 
-  const { error } = await supabase.from('schedule_entries').insert({
+  const row: Record<string, unknown> = {
     student_id,
     teacher_id,
     day_of_week,
@@ -38,7 +51,16 @@ export async function addFixedSchedule(formData: FormData) {
     duration_minutes,
     status: 'مجدول',
     notes,
-  })
+  }
+  if (link.url) row.meeting_url = link.url
+  let { error } = await supabase.from('schedule_entries').insert(row)
+  if (error && /meeting_url/.test(error.message || '')) {
+    // العمود لسه مش موجود (الـ migration ما اتنفذتش) — بنحفظ الرابط بالصيغة القديمة في notes
+    // عشان ما يضيعش، ومسار القراءة بيرجعه من notes لحد ما العمود يبقى موجود
+    delete row.meeting_url
+    if (link.url) row.notes = `${notes ? notes + ' | ' : ''}ZOOM=${link.url}`
+    ;({ error } = await supabase.from('schedule_entries').insert(row))
+  }
   if (error) return { error: error.message }
   revalidatePath('/admin/fixed-schedule')
   revalidatePath('/teacher/schedule')
@@ -46,6 +68,7 @@ export async function addFixedSchedule(formData: FormData) {
   return { success: true }
 }
 
+/** إضافة عدة أيام لنفس الطالب/المعلم/الوقت دفعة واحدة */
 export async function addBulkFixedSchedule(formData: FormData) {
   const supabase = await canManageSchedule()
   if (!supabase) return { error: 'للإدارة والإشراف فقط' }
@@ -53,9 +76,9 @@ export async function addBulkFixedSchedule(formData: FormData) {
   const teacher_id = String(formData.get('teacher_id') || '') || null
   const start_time = String(formData.get('start_time') || '') || null
   const duration_minutes = Number(formData.get('duration_minutes') || 30)
-  const zoom = String(formData.get('zoom_link') || '').trim()
-  const notesBase = String(formData.get('notes') || '').trim()
-  const notes = zoom ? `${notesBase}${notesBase ? ' | ' : ''}ZOOM=${zoom}` : notesBase || null
+  const link = readMeetingLink(formData)
+  if (link.error) return { error: link.error }
+  const notes = notesWithoutLink(String(formData.get('notes') || '')) || null
 
   if (!student_id) return { error: 'اختَر الطالب' }
   if (!teacher_id) return { error: 'اختَر المعلم' }
@@ -73,9 +96,20 @@ export async function addBulkFixedSchedule(formData: FormData) {
     duration_minutes,
     status: 'مجدول',
     notes,
+    ...(link.url ? { meeting_url: link.url } : {}),
   }))
 
-  const { error } = await supabase.from('schedule_entries').insert(rows)
+  let { error } = await supabase.from('schedule_entries').insert(rows)
+  if (error && /meeting_url/.test(error.message || '')) {
+    const plain = rows.map((r: any) => {
+      const c = { ...r }
+      delete c.meeting_url
+      // نفس السبب: الرابط بيتحفظ في notes بدل ما يضيع
+      if (link.url) c.notes = `${notes ? notes + ' | ' : ''}ZOOM=${link.url}`
+      return c
+    })
+    ;({ error } = await supabase.from('schedule_entries').insert(plain))
+  }
   if (error) return { error: error.message }
   revalidatePath('/admin/fixed-schedule')
   revalidatePath('/admin/today')
@@ -103,17 +137,27 @@ export async function updateFixedSchedule(formData: FormData) {
   if (!id) return { error: 'معرّف ناقص' }
   const day_of_week = Number(formData.get('day_of_week'))
   if (!(day_of_week >= 0 && day_of_week <= 6)) return { error: 'اختر يوم الأسبوع' }
-  const zoom = String(formData.get('zoom_link') || '').trim()
-  const notesBase = String(formData.get('notes') || '').trim()
+  const link = readMeetingLink(formData)
+  if (link.error) return { error: link.error }
   const patch: Record<string, unknown> = {
     day_of_week,
     start_time: String(formData.get('start_time') || '') || null,
     duration_minutes: Number(formData.get('duration_minutes') || 30) || 30,
-    notes: zoom ? `${notesBase}${notesBase ? ' | ' : ''}ZOOM=${zoom}` : notesBase || null,
+    notes: notesWithoutLink(String(formData.get('notes') || '')) || null,
   }
+  // فاضي = المستخدم مسح الرابط، فبنشيله
+  if (formData.has('zoom_link')) patch.meeting_url = link.url
   const teacher_id = String(formData.get('teacher_id') || '')
   if (teacher_id) patch.teacher_id = teacher_id
-  const { error } = await supabase.from('schedule_entries').update(patch).eq('id', id)
+  let { error } = await supabase.from('schedule_entries').update(patch).eq('id', id)
+  if (error && /meeting_url/.test(error.message || '')) {
+    const p2: Record<string, unknown> = { ...patch }
+    delete p2.meeting_url
+    if (formData.has('zoom_link') && link.url) {
+      p2.notes = `${String(patch.notes || '') ? String(patch.notes) + ' | ' : ''}ZOOM=${link.url}`
+    }
+    ;({ error } = await supabase.from('schedule_entries').update(p2).eq('id', id))
+  }
   if (error) return { error: error.message }
   revalidatePath('/admin/fixed-schedule')
   revalidatePath('/teacher/schedule')
@@ -142,7 +186,7 @@ export async function copyScheduleMonth(formData?: FormData) {
   while (true) {
     const { data: chunk } = await supabase
       .from('schedule_entries')
-      .select('id, student_id, teacher_id, day_of_week, start_time, duration_minutes, session_date, status, notes')
+      .select('id, student_id, teacher_id, day_of_week, start_time, duration_minutes, session_date, status, notes, meeting_url')
       .range(off, off + 999)
     if (!chunk?.length) break
     all.push(...chunk)
@@ -178,6 +222,8 @@ export async function copyScheduleMonth(formData?: FormData) {
       session_date: newDate,
       status: e.status || 'مجدول',
       notes: e.notes,
+      // الرابط الثابت بينسخ مع الموعد الجديد (نفس المعلم/الطالب/الوقت)
+      ...(e.meeting_url ? { meeting_url: e.meeting_url } : {}),
     })
     targetKeys.add(key)
   }

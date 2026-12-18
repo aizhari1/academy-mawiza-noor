@@ -5,30 +5,21 @@ import { serviceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
 import { currentMonthKey } from '@/lib/dues'
 
-/**
- * تقييم الإدارة لمعلم أو مشرف.
- * المعايير هي اللي موعظة ونور بتسجلها فعلاً: الالتزام · جودة التسميع · التواصل مع الأولياء.
- * الدرجة = متوسط المعايير، والتفاصيل بتتخزن في activity_log.details بنفس الشكل اللي
- * الشاشات القديمة بتقرأه، عشان السجل القديم والجديد يظهروا مع بعض.
- */
+/** تقييم الإدارة لمعلم أو مشرف — معايير: السرعة · الالتزام · عدم الغياب + ملاحظات */
 export async function saveAdminEval(input: {
   kind: 'teacher' | 'supervisor'
   targetId: string
+  speed: number
   commitment: number
-  quality: number
-  communication: number
+  attendance: number
   notes: string
 }) {
   const auth = await requireAdmin()
   if (!auth.ok) return { error: auth.error || 'للإدارة فقط' }
   if (!input.targetId) return { error: 'اختر الشخص' }
   const clamp = (n: number) => Math.min(5, Math.max(1, Number(n) || 0))
-  const criteria = {
-    commitment: clamp(input.commitment),
-    quality: clamp(input.quality),
-    communication: clamp(input.communication),
-  }
-  const score = Math.round(((criteria.commitment + criteria.quality + criteria.communication) / 3) * 10) / 10
+  const criteria = { speed: clamp(input.speed), commitment: clamp(input.commitment), attendance: clamp(input.attendance) }
+  const score = Math.round(((criteria.speed + criteria.commitment + criteria.attendance) / 3) * 10) / 10
   const sb = serviceClient()
   let name = ''
   if (input.kind === 'teacher') {
@@ -54,7 +45,6 @@ export async function saveAdminEval(input: {
   })
   if (error) return { error: error.message }
   revalidatePath('/admin/teacher-eval')
-  revalidatePath('/admin/evaluations')
   revalidatePath('/admin/cumulative')
   return { success: true }
 }

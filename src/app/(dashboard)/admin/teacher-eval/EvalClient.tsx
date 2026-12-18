@@ -12,7 +12,7 @@ type Hist = {
   score: number
   notes?: string | null
   date: string
-  criteria?: { commitment?: number; quality?: number; communication?: number } | null
+  criteria?: { speed?: number; commitment?: number; attendance?: number } | null
 }
 type ParentEv = {
   id: string
@@ -24,9 +24,9 @@ type ParentEv = {
 }
 
 const CRIT = [
+  { k: 'speed' as const, label: 'السرعة' },
   { k: 'commitment' as const, label: 'الالتزام' },
-  { k: 'quality' as const, label: 'جودة التسميع' },
-  { k: 'communication' as const, label: 'التواصل مع الأولياء' },
+  { k: 'attendance' as const, label: 'عدم الغياب' },
 ]
 
 export default function EvalClient({
@@ -45,7 +45,7 @@ export default function EvalClient({
   const [tab, setTab] = useState<'send' | 'inbox'>('send')
   const [kind, setKind] = useState<'teacher' | 'supervisor'>('teacher')
   const [targetId, setTargetId] = useState('')
-  const [c, setC] = useState({ commitment: 4, quality: 4, communication: 4 })
+  const [c, setC] = useState({ speed: 4, commitment: 4, attendance: 4 })
   const [notes, setNotes] = useState('')
   const [msg, setMsg] = useState('')
   const [pending, start] = useTransition()
@@ -144,7 +144,7 @@ export default function EvalClient({
                   min={1}
                   max={5}
                   value={c[k]}
-                  className="range-ashbal"
+                  className="range-mawiza"
                   style={{ ['--range-pct' as any]: `${((c[k] - 1) / 4) * 100}%` }}
                   aria-label={label}
                   onChange={(e) => setC((x) => ({ ...x, [k]: Number(e.target.value) }))}
@@ -226,8 +226,8 @@ export default function EvalClient({
                 <p style={{ color: '#176b52' }}>الدرجة: {h.score.toFixed(1)}/5</p>
                 {h.criteria && (
                   <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                    التزام {h.criteria.commitment ?? '—'} · جودة التسميع {h.criteria.quality ?? '—'} · التواصل{' '}
-                    {h.criteria.communication ?? '—'}
+                    سرعة {h.criteria.speed ?? '—'} · التزام {h.criteria.commitment ?? '—'} · حضور{' '}
+                    {h.criteria.attendance ?? '—'}
                   </p>
                 )}
                 {h.notes && (

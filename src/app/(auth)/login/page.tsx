@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useTransition, Suspense, useEffect } from 'react'
+import { useState, useTransition, Suspense } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { saveSessionBackup, saveRoleBackup, loadSessionBackup, loadRoleBackup } from '@/lib/session-persist'
+import { saveSessionBackup, saveRoleBackup } from '@/lib/session-persist'
 import { saveLastRole, type AppRole } from '@/lib/app-prefs'
 import { BRAND_LOGO_SRC, BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand-logo'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 
 function padPwd(code: string) {
@@ -36,60 +36,6 @@ function LoginForm() {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
-  const [checking, setChecking] = useState(true)
-  const router = useRouter()
-
-  // استعادة الجلسة المحفوظة وتوجيه المستخدم تلقائياً بدون إعادة تسجيل
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const supabase = createClient()
-        let {
-          data: { session },
-        } = await supabase.auth.getSession()
-
-        if (!session) {
-          const backup = loadSessionBackup()
-          if (backup?.access_token && backup?.refresh_token) {
-            const { data } = await supabase.auth.setSession({
-              access_token: backup.access_token,
-              refresh_token: backup.refresh_token,
-            })
-            session = data.session
-          }
-        }
-
-        if (cancelled) return
-
-        if (session?.user) {
-          saveSessionBackup(session)
-          let role = loadRoleBackup() || ''
-          if (!role) {
-            try {
-              const { data: profile } = await supabase
-                .from('profiles')
-                .select('role')
-                .eq('id', session.user.id)
-                .maybeSingle()
-              role = String(profile?.role || 'admin')
-              saveRoleBackup(role)
-            } catch {
-              role = 'admin'
-            }
-          }
-          router.replace(homeForRole(role))
-          return
-        }
-      } catch {
-        /* ignore */
-      }
-      if (!cancelled) setChecking(false)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [router])
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -102,26 +48,21 @@ function LoginForm() {
 
     startTransition(async () => {
       const upper = raw.toUpperCase()
-      const domains = ['mawiza.local', 'ashbal.local']
+      const email = `${upper}@mawiza.local`
+      const emailLower = `${raw.toLowerCase()}@mawiza.local`
 
-      const attempts: [string, string][] = []
-      if (upper === 'ADMIN' || upper === 'ADMINISTRATOR') {
-        for (const d of domains) {
-          attempts.push([`admin@${d}`, 'MawizaADMIN'])
-          attempts.push([`ADMIN@${d}`, 'MawizaADMIN'])
-          attempts.push([`admin@${d}`, 'AshbalADMIN'])
-          attempts.push([`ADMIN@${d}`, 'AshbalADMIN'])
-        }
-      } else {
-        for (const d of domains) {
-          const email = `${upper}@${d}`
-          const emailLower = `${raw.toLowerCase()}@${d}`
-          attempts.push([email, padPwd(raw)])
-          attempts.push([emailLower, padPwd(raw)])
-          attempts.push([email, raw])
-          attempts.push([emailLower, raw])
-        }
-      }
+      const attempts: [string, string][] =
+        upper === 'ADMIN'
+          ? [
+              ['ADMIN@mawiza.local', 'MawizaADMIN'],
+              ['admin@mawiza.local', 'MawizaADMIN'],
+            ]
+          : [
+              [email, padPwd(raw)],
+              [emailLower, padPwd(raw)],
+              [email, raw],
+              [emailLower, raw],
+            ]
 
       try {
         const supabase = createClient()
@@ -149,6 +90,7 @@ function LoginForm() {
             saveRoleBackup(role)
             saveLastRole(role as AppRole)
 
+            // انتقال كامل عشان كوكيز السشن تتثبت قبل أي middleware
             const dest = homeForRole(role)
             window.location.assign(dest)
             return
@@ -174,30 +116,15 @@ function LoginForm() {
     })
   }
 
-  if (checking) {
-    return (
-      <div className="w-full max-w-sm text-center">
-        <p className="text-[13px]" style={{ color: '#6f7974' }}>
-          جاري التحقق من الجلسة...
-        </p>
-      </div>
-    )
-  }
-
   return (
     <div className="w-full max-w-sm">
       <div className="text-center mb-6">
-        <div
-          className="mx-auto mb-3 rounded-2xl overflow-hidden flex items-center justify-center"
-          style={{ width: 220, height: 100, background: '#000' }}
-        >
-          <img
-            src={BRAND_LOGO_SRC}
-            alt={BRAND_NAME}
-            className="object-contain"
-            style={{ width: 200, height: 90 }}
-          />
-        </div>
+        <img
+          src={BRAND_LOGO_SRC}
+          alt={BRAND_NAME}
+          className="mx-auto mb-3 object-contain"
+          style={{ width: 160, height: 160 }}
+        />
         <h1 className="text-[22px] font-bold" style={{ color: '#00513c' }}>
           {roleTitle}
         </h1>

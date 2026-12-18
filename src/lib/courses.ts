@@ -36,7 +36,7 @@ export const DEFAULT_LANDING: LandingContent = {
   heroImage: '',
   statsMode: 'auto',
   stats: [],
-  featuresTitle: 'لماذا أكاديمية موعظة ونور؟',
+  featuresTitle: 'لماذا موعظة ونور؟',
   features: [
     { icon: 'person', title: 'حلقات فردية', desc: 'معلم لكل طالب لمتابعة دقيقة ومناسبة لمستواه.' },
     { icon: 'workspace_premium', title: 'معلمون مُجازون', desc: 'نخبة من أهل الإتقان والخبرة في تعليم الصغار والكبار.' },
@@ -76,8 +76,9 @@ export async function requireAdmin(): Promise<{ ok: boolean; userId?: string; er
   return { ok: true, userId: user.id }
 }
 
+/** يحوّل رابط يوتيوب/فيميو لرابط embed، وإلا يرجّع null */
 export function toEmbedUrl(url: string): string | null {
- try {
+  try {
     const u = new URL(url)
     const h = u.hostname.replace('www.', '')
     if (h === 'youtu.be') return `https://www.youtube.com/embed/${u.pathname.slice(1)}`
@@ -96,6 +97,7 @@ export function slugify(s: string) {
   return base || 'course'
 }
 
+/** أرقام حقيقية من قاعدة البيانات (تظهر لما statsMode = auto) */
 export async function getLiveStats(): Promise<LandingContent['stats']> {
   try {
     const sb = serviceClient()

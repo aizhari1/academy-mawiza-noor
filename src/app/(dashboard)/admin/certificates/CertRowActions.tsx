@@ -3,7 +3,22 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { deleteCertificate, markCertificateSent } from '@/app/actions/certificates'
-import { whatsappMessage, type Gender } from '@/lib/certificates'
+import { waLink } from '@/lib/whatsapp'
+import { whatsappMessage } from '@/lib/certificates'
+
+function openWa(href: string) {
+  try {
+    const a = document.createElement('a')
+    a.href = href
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  } catch {
+    window.location.href = href
+  }
+}
 
 export default function CertRowActions({
   id,
@@ -14,72 +29,81 @@ export default function CertRowActions({
 }: {
   id: string
   name: string
-  gender: Gender
+  gender: 'male' | 'female'
   phone: string | null
   isAdmin: boolean
 }) {
   const router = useRouter()
-  const [pending, start] = useTransition()
   const [msg, setMsg] = useState('')
-  const url = typeof window !== 'undefined' ? `${window.location.origin}/certificate/${id}` : ''
-
-  function send() {
-    start(async () => {
-      const text = encodeURIComponent(whatsappMessage({ studentName: name, gender, url }))
-      const base = phone ? `https://wa.me/${String(phone).replace(/\D/g, '')}` : 'https://wa.me/'
-      window.open(`${base}?text=${text}`, '_blank', 'noopener')
-      const r: any = await markCertificateSent(id)
-      if (r?.error) setMsg(r.error)
-      else router.refresh()
-    })
-  }
-
-  function remove() {
-    if (!confirm(`حذف شهادة ${name}؟`)) return
-    start(async () => {
-      const r: any = await deleteCertificate(id)
-      if (r?.error) setMsg(r.error)
-      else router.refresh()
-    })
-  }
+  const [pending, start] = useTransition()
+  const url = () => `${window.location.origin}/certificate/${id}`
 
   return (
-    <div className="mt-2">
-      <div className="flex gap-2">
-        <a
-          href={`/certificate/${id}`}
-          target="_blank"
-          rel="noreferrer"
-          className="flex-1 text-center rounded-xl py-2 text-[12px] font-bold"
-          style={{ background: 'var(--surface-low)', color: 'var(--text-strong)' }}
-        >
-          عرض / طباعة
-        </a>
+    <div className="mt-2 flex flex-wrap gap-3 text-[12px] font-bold">
+      <a href={`/certificate/${id}`} target="_blank" rel="noopener noreferrer" style={{ color: '#176b52' }}>
+        عرض / طباعة
+      </a>
+      <button
+        type="button"
+        style={{ color: '#128c4a' }}
+        onClick={() => {
+          openWa(waLink(phone, whatsappMessage({ studentName: name, gender, url: url() })))
+          void markCertificateSent(id).then(() => router.refresh())
+          setMsg('اتفتح واتساب ✓')
+        }}
+      >
+        واتساب
+      </button>
+      <button
+        type="button"
+        style={{ color: '#755b1b' }}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url())
+            setMsg('تم نسخ الرابط ✓')
+          } catch {
+            setMsg(url())
+          }
+        }}
+      >
+        نسخ الرابط
+      </button>
+      <button
+        type="button"
+        style={{ color: '#3d665a' }}
+        onClick={async () => {
+          const t = whatsappMessage({ studentName: name, gender, url: url() })
+          try {
+            await navigator.clipboard.writeText(t)
+            setMsg('تم نسخ الرسالة — الصقها في واتساب ✓')
+          } catch {
+            setMsg(t)
+          }
+        }}
+      >
+        نسخ الرسالة
+      </button>
+      {isAdmin && (
         <button
           type="button"
-          onClick={send}
           disabled={pending}
-          className="flex-1 rounded-xl py-2 text-[12px] font-bold"
-          style={{ background: '#e6f7ec', color: '#128c3e' }}
+          style={{ color: '#93000a' }}
+          onClick={() => {
+            if (confirm('حذف الشهادة؟'))
+              start(async () => {
+                const r: any = await deleteCertificate(id)
+                if (r?.error) setMsg(r.error)
+                else router.refresh()
+              })
+          }}
         >
-          إرسال واتساب
+          حذف
         </button>
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={remove}
-            disabled={pending}
-            className="rounded-xl px-3 py-2 text-[12px] font-bold"
-            style={{ background: '#ffdad6', color: '#ba1a1a' }}
-          >
-            حذف
-          </button>
-        )}
-      </div>
+      )}
       {msg && (
-        <p className="text-[11px] mt-1" style={{ color: '#ba1a1a' }}>
+        <span className="text-[11px]" style={{ color: '#6f7974' }}>
           {msg}
-        </p>
+        </span>
       )}
     </div>
   )
