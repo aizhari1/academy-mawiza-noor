@@ -124,7 +124,7 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
             href={`/certificate/${created.id}`}
             target="_blank"
             className="flex-1 text-center rounded-xl py-2.5 text-[13px] font-bold"
-            style={{ background: '#fff4d6', color: '#755b1b' }}
+            style={{ background: 'var(--surface-low)', color: 'var(--text-strong)' }}
           >
             فتح للطباعة / PDF
           </Link>
@@ -137,7 +137,7 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
               setD((x) => ({ ...x, studentName: '', teacherName: '', memorized: '', progress: '', message: defaultMessage(x.gender) }))
             }}
             className="flex-1 rounded-xl py-2.5 text-[13px] font-bold"
-            style={{ background: '#e8f7f0', color: '#176b52' }}
+            style={{ background: 'var(--surface-low)', color: 'var(--text-strong)' }}
           >
             شهادة جديدة
           </button>
@@ -162,9 +162,10 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
             key={s.id}
             type="button"
             onClick={() => pickStudent(s)}
-            className="w-full text-right rounded-xl px-3 py-2 text-[13px] bg-[#f4fbf7]"
+            className="w-full text-right rounded-xl px-3 py-2 text-[13px]"
+            style={{ background: 'var(--surface-low)', color: 'var(--text-body)' }}
           >
-            {s.name} <span style={{ color: '#6f7974' }}>· {s.code || '—'}</span>
+            {s.name} <span style={{ color: 'var(--text-muted)' }}>· {s.code || '—'}</span>
           </button>
         ))}
         <input
@@ -189,9 +190,9 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
               onClick={() => setGender(g)}
               className="flex-1 rounded-xl py-2 text-[13px] font-bold"
               style={{
-                background: d.gender === g ? '#176b52' : '#fff',
-                color: d.gender === g ? '#fff' : '#3f4944',
-                border: '1px solid #cde8dc',
+                background: d.gender === g ? '#176b52' : 'var(--card)',
+                color: d.gender === g ? '#fff' : 'var(--text-body)',
+                border: '1px solid var(--input-border)',
               }}
             >
               {g === 'male' ? 'طالب' : 'طالبة'}
@@ -210,8 +211,8 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
               onClick={() => setCat(c.key)}
               className="flex-1 rounded-xl py-1.5 text-[12px] font-bold"
               style={{
-                background: cat === c.key ? '#00513c' : '#f4fbf7',
-                color: cat === c.key ? '#fff' : '#3f4944',
+                background: cat === c.key ? '#00513c' : 'var(--card)',
+                color: cat === c.key ? '#fff' : 'var(--text-body)',
               }}
             >
               {c.name}
@@ -226,12 +227,14 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
               onClick={() => set('template', t.key as TemplateKey)}
               className="rounded-xl p-2 text-right"
               style={{
-                background: d.template === t.key ? '#e8f7f0' : '#fff',
-                border: `1px solid ${d.template === t.key ? '#176b52' : '#cde8dc'}`,
+                background: d.template === t.key ? 'var(--surface-low)' : 'var(--card)',
+                border: `1px solid ${d.template === t.key ? '#176b52' : 'var(--input-border)'}`,
               }}
             >
-              <p className="text-[12px] font-bold">{t.name}</p>
-              <p className="text-[10px]" style={{ color: '#6f7974' }}>
+              <p className="text-[12px] font-bold" style={{ color: 'var(--text-body)' }}>
+                {t.name}
+              </p>
+              <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
                 {t.desc}
               </p>
             </button>

@@ -25,7 +25,7 @@ export async function getCertificateSuggestions(studentId: string) {
   const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)
   const { data: rows } = await sb
     .from('attendance')
-    .select('session_date, status, new_memorization')
+    .select('session_date, status, new_memorization, score_new, score_recent, score_far')
     .eq('student_id', studentId)
     .in('status', ['حاضر', 'متأخر'])
     .order('session_date', { ascending: false })
@@ -33,7 +33,11 @@ export async function getCertificateSuggestions(studentId: string) {
   const list = rows || []
   const memorized = list.map((r: any) => String(r.new_memorization || '').trim()).find((x) => x) || ''
   const recent = list.filter((r: any) => r.session_date >= since)
-  const progress = recent.length ? `أتمّ ${recent.length} حصة خلال آخر 30 يومًا` : ''
+  const scores = recent.flatMap((r: any) => [r.score_new, r.score_recent, r.score_far]).filter((x: any) => typeof x === 'number')
+  const avg = scores.length ? Math.round((scores.reduce((a: number, b: number) => a + b, 0) / scores.length) * 10) / 10 : null
+  const progress = recent.length
+    ? `أتمّ ${recent.length} ${recent.length >= 3 && recent.length <= 10 ? 'حصص' : 'حصة'} خلال آخر 30 يومًا${avg !== null ? ` · متوسط التقييم ${avg}/10` : ''}`
+    : ''
   return {
     ok: true as const,
     name: st.name as string,

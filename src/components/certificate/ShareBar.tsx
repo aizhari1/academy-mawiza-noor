@@ -37,7 +37,7 @@ export default function ShareBar({
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={copy} className="rounded-xl py-2.5 text-[13px] font-bold" style={{ background: '#e8f7f0', color: '#176b52' }}>
+        <button type="button" onClick={copy} className="rounded-xl py-2.5 text-[13px] font-bold" style={{ background: 'var(--surface-low)', color: 'var(--text-strong)' }}>
           {copied ? 'تم نسخ الرابط ✓' : 'نسخ الرابط'}
         </button>
         <button type="button" onClick={wa} className="rounded-xl py-2.5 text-[13px] font-bold" style={{ background: '#e6f7ec', color: '#128c3e' }}>
@@ -45,7 +45,7 @@ export default function ShareBar({
         </button>
       </div>
       {showPrint && (
-        <button type="button" onClick={() => window.print()} className="w-full rounded-xl py-2.5 text-[13px] font-bold" style={{ background: '#fff4d6', color: '#755b1b' }}>
+        <button type="button" onClick={() => window.print()} className="w-full rounded-xl py-2.5 text-[13px] font-bold" style={{ background: 'var(--surface-low)', color: 'var(--text-strong)' }}>
           طباعة / PDF
         </button>
       )}

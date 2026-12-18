@@ -51,7 +51,7 @@ export default function CertRowActions({
           target="_blank"
           rel="noreferrer"
           className="flex-1 text-center rounded-xl py-2 text-[12px] font-bold"
-          style={{ background: '#fff4d6', color: '#755b1b' }}
+          style={{ background: 'var(--surface-low)', color: 'var(--text-strong)' }}
         >
           عرض / طباعة
         </a>
