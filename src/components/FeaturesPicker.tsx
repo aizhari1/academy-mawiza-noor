@@ -32,6 +32,7 @@ export default function FeaturesPicker({ role, items, backHref, title }: Props) 
 
   useEffect(() => {
     const loaded = loadFeaturePrefs(role)
+    // املأ كل العناصر: غير موجود = true
     const next: Record<string, boolean> = {}
     catalog.forEach((i) => {
       next[i.id] = loaded[i.id] === undefined ? true : loaded[i.id] !== false

@@ -11,26 +11,23 @@ export default async function CumulativeTeacherPage({
   searchParams,
 }: {
   params: Promise<{ teacherId: string }>
-  searchParams: Promise<{ m?: string; month?: string }>
+  searchParams: Promise<{ month?: string }>
 }) {
   const auth = await requireAdmin()
   if (!auth.ok) redirect('/login')
   const { teacherId } = await params
   const sp = await searchParams
-  const month = sp.m || sp.month || currentMonthKey()
+  const month = sp.month || currentMonthKey()
   const rows = await computeCumulative(month)
   const r = rows.find((x) => x.id === teacherId)
-  if (!r) redirect(`/admin/cumulative?m=${month}`)
+  if (!r) redirect(`/admin/cumulative?month=${month}`)
 
   const ranked = rows.filter((x) => x.rank != null).length
-  const critHint = r.crit.length
-    ? r.crit.map((c) => `${c.label} ${c.value}`).join(' · ')
-    : 'مفيش معايير متخزنة'
   const items: { label: string; value: string; hint?: string }[] = [
     {
       label: 'تقييم الإدارة',
       value: r.admin != null ? `${r.admin}/5` : '—',
-      hint: `${r.adminN} تقييم · ${critHint}`,
+      hint: `${r.adminN} تقييم · سرعة ${r.crit.speed ?? '—'} · التزام ${r.crit.commitment ?? '—'} · حضور ${r.crit.attendance ?? '—'}`,
     },
     {
       label: 'تقييم الإشراف (حصص)',
@@ -65,7 +62,7 @@ export default async function CumulativeTeacherPage({
     <div className="min-h-dvh max-w-lg mx-auto pb-16" style={{ background: '#eefdf6' }}>
       <header className="px-4 py-3 flex items-center gap-3">
         <Link
-          href={`/admin/cumulative?m=${month}`}
+          href={`/admin/cumulative?month=${month}`}
           className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"
         >
           <span className="material-symbols-outlined">arrow_forward</span>

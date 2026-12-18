@@ -5,7 +5,6 @@ import { saveAdminEval } from '@/app/actions/admin-eval'
 import type { SessionRating } from '@/lib/teacher-ratings'
 
 type Person = { id: string; name: string }
-type Crit = { key: string; label: string; value: number }
 type Hist = {
   id: string
   name: string
@@ -13,7 +12,7 @@ type Hist = {
   score: number
   notes?: string | null
   date: string
-  criteria: Crit[]
+  criteria?: { speed?: number; commitment?: number; attendance?: number } | null
 }
 type ParentEv = {
   id: string
@@ -24,11 +23,10 @@ type ParentEv = {
   answers: Record<string, string>
 }
 
-/** معايير موعظة ونور — نفس اللي بيتخزن في details.criteria */
 const CRIT = [
+  { k: 'speed' as const, label: 'السرعة' },
   { k: 'commitment' as const, label: 'الالتزام' },
-  { k: 'quality' as const, label: 'جودة التسميع' },
-  { k: 'communication' as const, label: 'التواصل مع الأولياء' },
+  { k: 'attendance' as const, label: 'عدم الغياب' },
 ]
 
 export default function EvalClient({
@@ -47,7 +45,7 @@ export default function EvalClient({
   const [tab, setTab] = useState<'send' | 'inbox'>('send')
   const [kind, setKind] = useState<'teacher' | 'supervisor'>('teacher')
   const [targetId, setTargetId] = useState('')
-  const [c, setC] = useState({ commitment: 4, quality: 4, communication: 4 })
+  const [c, setC] = useState({ speed: 4, commitment: 4, attendance: 4 })
   const [notes, setNotes] = useState('')
   const [msg, setMsg] = useState('')
   const [pending, start] = useTransition()
@@ -57,12 +55,10 @@ export default function EvalClient({
   const relatedParent = useMemo(() => {
     if (!targetName) return parentEvals.slice(0, 15)
     const n = targetName.trim()
-    return parentEvals
-      .filter((e) => {
-        const blob = `${e.teacher_hint || ''} ${Object.values(e.answers || {}).join(' ')} ${e.student_name}`
-        return blob.includes(n) || !n
-      })
-      .slice(0, 20)
+    return parentEvals.filter((e) => {
+      const blob = `${e.teacher_hint || ''} ${Object.values(e.answers || {}).join(' ')} ${e.student_name}`
+      return blob.includes(n) || !n
+    }).slice(0, 20)
   }, [parentEvals, targetName])
 
   function submit() {
@@ -125,7 +121,11 @@ export default function EvalClient({
             <p className="text-[12px]" style={{ color: '#6f7974' }}>
               معايير من 1 إلى 5 + خانة ملاحظات. الدرجة النهائية متوسط المعايير.
             </p>
-            <select value={targetId} onChange={(e) => setTargetId(e.target.value)} className="input w-full">
+            <select
+              value={targetId}
+              onChange={(e) => setTargetId(e.target.value)}
+              className="input w-full"
+            >
               <option value="">— اختر {kind === 'teacher' ? 'المعلم' : 'المشرف'} —</option>
               {list.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -144,7 +144,9 @@ export default function EvalClient({
                   min={1}
                   max={5}
                   value={c[k]}
-                  className="w-full"
+                  className="range-ashbal"
+                  style={{ ['--range-pct' as any]: `${((c[k] - 1) / 4) * 100}%` }}
+                  aria-label={label}
                   onChange={(e) => setC((x) => ({ ...x, [k]: Number(e.target.value) }))}
                 />
               </div>
@@ -197,9 +199,9 @@ export default function EvalClient({
                   أداء {r.performance ?? '—'} · جودة {r.quality ?? '—'} · تفاعل {r.interaction ?? '—'} · درجة{' '}
                   {r.score ?? '—'}
                 </p>
-                {r.notes && (
+                {r.noteText && (
                   <p className="text-[12px] mt-1" style={{ color: '#3f4944' }}>
-                    {r.notes}
+                    {r.noteText}
                   </p>
                 )}
               </div>
@@ -222,9 +224,10 @@ export default function EvalClient({
                   </span>
                 </p>
                 <p style={{ color: '#176b52' }}>الدرجة: {h.score.toFixed(1)}/5</p>
-                {h.criteria.length > 0 && (
+                {h.criteria && (
                   <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                    {h.criteria.map((x) => `${x.label} ${x.value}`).join(' · ')}
+                    سرعة {h.criteria.speed ?? '—'} · التزام {h.criteria.commitment ?? '—'} · حضور{' '}
+                    {h.criteria.attendance ?? '—'}
                   </p>
                 )}
                 {h.notes && (

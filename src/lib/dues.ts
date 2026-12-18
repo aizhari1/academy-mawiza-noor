@@ -10,6 +10,10 @@ export function packageSize(s: {
   return m ? parseInt(m[1], 10) : 0
 }
 
+/**
+ * يمنع حفظ رقم حصة أكبر من حجم الباقة.
+ * quota = 0 يعني مفيش باقة محددة → مفيش حد أعلى صارم.
+ */
 export function validateSessionWithinPackage(
   sessionNum: number,
   quota: number | null | undefined
@@ -28,6 +32,10 @@ export function validateSessionWithinPackage(
   return { ok: true }
 }
 
+/**
+ * رقم الحصة التالية داخل الباقة.
+ * باقة 4: بعد 4 يرجع يعد من 1 (مش 5).
+ */
 export function nextPackageSessionNum(
   prevNum: number,
   quota: number
@@ -37,11 +45,13 @@ export function nextPackageSessionNum(
   if (q <= 0) {
     return { next: prev + 1, completedPackage: false }
   }
+  // خلّص الباقة أو تجاوزها → دورة جديدة من الصفر
   const base = prev >= q ? 0 : prev
   const next = base + 1
   return { next, completedPackage: next === q }
 }
 
+/** عرض رقم الحصة داخل الباقة (1..q) حتى لو last_session_num قديم أكبر من q */
 export function displaySessionInPackage(lastNum: number, quota: number): number {
   const n = Math.max(0, Number(lastNum) || 0)
   const q = Math.max(0, Number(quota) || 0)

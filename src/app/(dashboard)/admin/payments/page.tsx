@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { PAYMENT_METHODS, methodLabel, methodColor, normalizeMethod } from '@/lib/payment-methods'
 import { recordPayment } from './actions'
 import { PaymentRowActions } from './PaymentRowActions'
-import { ArabicDateField } from '@/components/ArabicDateField'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,7 +38,7 @@ export default async function AdminPaymentsPage({
   const [y, m] = monthKey.split('-').map(Number)
   const end = `${monthKey}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`
 
-  const listQ = supabase
+  let listQ = supabase
     .from('payments')
     .select('id, amount, payment_date, method, notes, student_id, students(name, code)', { count: 'exact' })
     .gte('payment_date', start)
@@ -48,17 +47,17 @@ export default async function AdminPaymentsPage({
     .range(from, to)
 
   const { data: payments, count: totalCount, error: listErr } = await listQ
-  if (listErr) console.error(listErr)
+  if (listErr) {
+    console.error(listErr)
+  }
 
-  const { data: statsRows } = await supabase
-    .from('payments')
-    .select('amount, method')
-    .gte('payment_date', start)
-    .lte('payment_date', end)
+  let statsQ = supabase.from('payments').select('amount, method').gte('payment_date', start).lte('payment_date', end)
+  const { data: statsRows } = await statsQ
 
+  const allForStats: { amount: number; method: string | null }[] = statsRows ?? []
   const counts: Record<string, { total: number; count: number }> = {}
   let grand = 0
-  for (const p of statsRows ?? []) {
+  for (const p of allForStats) {
     const id = normalizeMethod(p.method)
     if (!counts[id]) counts[id] = { total: 0, count: 0 }
     counts[id].total += Number(p.amount || 0)
@@ -161,7 +160,8 @@ export default async function AdminPaymentsPage({
                 </option>
               ))}
             </select>
-            <input
+            <div className="grid grid-cols-2 gap-2">
+              <input
                 name="amount"
                 type="number"
                 min={1}
@@ -171,7 +171,14 @@ export default async function AdminPaymentsPage({
                 className="rounded-xl border px-3 py-2.5 text-[13px]"
                 style={{ borderColor: '#cde8dc' }}
               />
-            <ArabicDateField name="payment_date" defaultValue={todayKey()} />
+              <input
+                name="payment_date"
+                type="date"
+                defaultValue={todayKey()}
+                className="rounded-xl border px-3 py-2.5 text-[13px]"
+                style={{ borderColor: '#cde8dc' }}
+              />
+            </div>
             <select
               name="method"
               className="w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white"

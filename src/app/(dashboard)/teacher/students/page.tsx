@@ -35,7 +35,9 @@ export default async function TeacherStudentsPage() {
     last_session_num: number | null
   }[] = []
   const lastByStudent: Record<string, { notes: string; session_date: string; session_num: number | null }> = {}
+  /** حضور الشهر الحالي (أو بعد التسوية) */
   const totalByStudent: Record<string, number> = {}
+  /** منها تقارير المعلم الحقيقية (مش تسوية إدارية) */
   const realByStudent: Record<string, number> = {}
 
   if (teacher) {
@@ -69,6 +71,7 @@ export default async function TeacherStudentsPage() {
         if (!a.student_id) continue
         const present = a.status === 'حاضر' || a.status === 'متأخر' || a.status === 'تم الحضور'
         const d = String(a.session_date || '').slice(0, 10)
+        // العدّ للشهر الحالي (أو بعد التسوية) بس — بيصفّر أول كل شهر
         const inWindow = winAfter ? d > winAfter : d >= winStart
         if (present && inWindow) {
           totalByStudent[a.student_id] = (totalByStudent[a.student_id] || 0) + 1
@@ -89,7 +92,7 @@ export default async function TeacherStudentsPage() {
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto">
-      <header className="px-4 py-3 flex items-center gap-3 top-safe">
+      <header className="px-4 py-3 flex items-center gap-3">
         <Link href="/teacher" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
           <span className="material-symbols-outlined">arrow_forward</span>
         </Link>
@@ -116,7 +119,8 @@ export default async function TeacherStudentsPage() {
                     حصص هذا الشهر: {total}
                     {real !== total ? (
                       <span className="font-normal" style={{ color: '#6f7974' }}>
-                        {' '}(منها {real} تقرير معلم)
+                        {' '}
+                        (منها {real} تقرير معلم)
                       </span>
                     ) : null}
                   </p>

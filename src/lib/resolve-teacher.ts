@@ -17,6 +17,11 @@ export type TeacherRow = {
   rate_percent?: number | null
 }
 
+/**
+ * يجيب صف المعلم المرتبط بالحساب.
+ * لو مش موجود: يحاول الربط بالاسم/الكود من profiles، أو ينشئ صف جديد (للمعلمين فقط).
+ * حسابات الإدارة/الإشراف: متتعملش ملف معلم فاضي.
+ */
 export async function resolveTeacherForUser(
   _supabase: SupabaseClient,
   userId: string
@@ -42,6 +47,7 @@ export async function resolveTeacherForUser(
       await sb.from('teachers').update({ is_active: true }).eq('id', already.id)
       already.is_active = true
     }
+    // لو أدمن مربوط بملف معلم فاضي (زي المدير العام) — متخليهوش يبان كمعلم بـ 0 طلاب بدون توضيح
     if (role === 'admin' || role === 'supervisor') {
       const { count } = await sb
         .from('students')
@@ -65,6 +71,7 @@ export async function resolveTeacherForUser(
     return { teacher: null, linked: false, created: false, message: 'حساب بدون ملف profiles', role }
   }
 
+  // ممنوع إنشاء/ربط معلم تلقائي لحساب أدمن أو مشرف
   if (role === 'admin' || role === 'supervisor') {
     return {
       teacher: null,

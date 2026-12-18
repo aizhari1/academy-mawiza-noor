@@ -11,11 +11,11 @@ import {
   loadSupervisionPoints,
   type SessionRating,
 } from '@/lib/teacher-ratings'
+import { fmtDate } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
-const CAM_COLOR: Record<string, string> = {
-  'مفتوحة': '#176b52',
+const CAM_COLOR: Record<string, string> = {  'مفتوحة': '#176b52',
   'فتحت متأخر': '#b4762a',
   'جزئي': '#d49a35',
   'مغلقة': '#ba1a1a',
@@ -32,8 +32,7 @@ async function resolveTeacher(sb: SupabaseClient, userId: string): Promise<{ id:
   return (byCode as { id: string; name: string }) || null
 }
 
-function Crit({ label, value }: { label: string; value: number | null }) {
-  return (
+function Crit({ label, value }: { label: string; value: number | null }) {  return (
     <div className="text-center">
       <p className="text-[15px] font-bold" style={{ color: value == null ? '#8b968f' : '#176b52' }}>
         {value == null ? '—' : `${value}/5`}
@@ -46,13 +45,20 @@ function Crit({ label, value }: { label: string; value: number | null }) {
 }
 
 function RatingCard({ r }: { r: SessionRating }) {
+  // الدرجة اللي بنسجّلها = متوسط الأداء والجودة. التقييمات القديمة (من نسخة تانية)
+  // اتخزنت فيها معايير زيادة، فبنقول كده بس في الحالة اللي الأرقام مش متطابقة.
+  const perfQual =
+    r.performance != null && r.quality != null
+      ? Math.round(((r.performance + r.quality) / 2) * 10) / 10
+      : null
+  const scoreMismatch = r.score != null && perfQual != null && Math.abs(r.score - perfQual) > 0.1
   return (
     <div className="card p-3 text-[13px]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-bold truncate">{r.studentName || 'بدون طالب محدد'}</p>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            حصة {r.sessionDate || r.createdAt.slice(0, 10)}
+            حصة {fmtDate(r.sessionDate || r.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
             {r.evaluatorName ? ` · ${r.evaluatorRole === 'admin' ? 'إدارة' : 'إشراف'}: ${r.evaluatorName}` : ''}
           </p>
         </div>
@@ -69,29 +75,25 @@ function RatingCard({ r }: { r: SessionRating }) {
         <Crit label="تفاعل" value={r.interaction} />
         <Crit label="الدرجة" value={r.score} />
       </div>
-      {(() => {
-        const w = r.studentWork
-        const items = [
-          { l: 'حفظ', v: w.memorization },
-          { l: 'تجويد', v: w.tajweed },
-          { l: 'مراجعة', v: w.review },
-          { l: 'واجب', v: w.homework },
-        ].filter((x) => x.v != null)
-        if (!items.length) return null
-        return (
-          <p className="text-[11px] mt-2" style={{ color: '#3f4944' }}>
-            عمل الطالب: {items.map((x) => `${x.l} ${x.v}/5`).join(' · ')}
+      {r.hasWork ? (
+        <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
+          الدرجة = نصف حصة ونصف عمل الطالب
+        </p>
+      ) : (
+        scoreMismatch && (
+          <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
+            الدرجة المسجّلة هنا من تقييم أقدم كان بيحسب معايير زيادة، مش متوسط الأداء والجودة
           </p>
         )
-      })()}
+      )}
       {r.extraCriteria.length > 0 && (
         <p className="text-[11px] mt-2" style={{ color: '#755b1b' }}>
           ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}
         </p>
       )}
-      {r.notes && (
+      {r.noteText && (
         <p className="text-[12px] mt-1" style={{ color: '#3f4944' }}>
-          {r.notes}
+          {r.noteText}
         </p>
       )}
     </div>
@@ -105,7 +107,8 @@ export default async function TeacherRatingsPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const teacher = await resolveTeacher(supabase, user.id)
+  const resolved = await resolveTeacher(supabase, user.id)
+  const teacher = resolved
 
   if (!teacher) {
     return (
@@ -113,7 +116,7 @@ export default async function TeacherRatingsPage() {
         <Link href="/teacher" className="text-[13px]" style={{ color: '#176b52' }}>
           ← رجوع
         </Link>
-        <h1 className="text-[18px] font-bold mt-2">تقييماتي</h1>
+        <h1 className="text-[18px] font-bold mt-2">تقييمي</h1>
         <p className="card p-4 text-[13px] mt-3" style={{ color: '#6f7974' }}>
           مفيش ملف معلم مرتبط بحسابك، فمفيش تقييمات تتعرض. تواصل مع الإدارة.
         </p>
@@ -145,7 +148,7 @@ export default async function TeacherRatingsPage() {
       <Link href="/teacher" className="text-[13px]" style={{ color: '#176b52' }}>
         ← رجوع
       </Link>
-      <h1 className="text-[18px] font-bold mt-2">تقييماتي</h1>
+      <h1 className="text-[18px] font-bold mt-2">تقييمي</h1>
       <p className="text-[12px] mt-1" style={{ color: '#6f7974' }}>
         كل تقييم اتسجل عليك — من الإشراف والإدارة وأولياء الأمور
       </p>
@@ -184,12 +187,17 @@ export default async function TeacherRatingsPage() {
               </p>
             </div>
             <div className="card p-3 text-center">
-              <p className="text-[22px] font-bold" style={{ color: '#176b52' }}>
-                {avgInter == null ? '—' : `${avgInter}/5`}
+              <p className="text-[16px] font-bold" style={{ color: '#176b52' }}>
+                {avgInter == null ? 'مش مسجّل' : `${avgInter}/5`}
               </p>
               <p className="text-[11px]" style={{ color: '#6f7974' }}>
                 متوسط التفاعل
               </p>
+              {avgInter == null && (
+                <p className="text-[9px] mt-0.5" style={{ color: '#8b968f' }}>
+                  التقييمات القديمة مسجّلتش تفاعل
+                </p>
+              )}
             </div>
           </div>
           <p className="text-[11px] mt-2 text-center" style={{ color: '#6f7974' }}>
@@ -199,7 +207,7 @@ export default async function TeacherRatingsPage() {
 
           <h2 className="text-[14px] font-bold mt-5 mb-1">تقييمات الحصص</h2>
           <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
-            الدرجة = متوسط الأداء والجودة وقت الحفظ
+            كل تقييم سجّله الإشراف أو الإدارة لحصة معلم — الكاميرا والأداء والجودة والتفاعل
           </p>
           <div className="space-y-2">
             {sessions.map((r) => (
@@ -218,11 +226,10 @@ export default async function TeacherRatingsPage() {
                 <p style={{ color: '#176b52' }} className="font-bold">
                   الدرجة: {e.score == null ? '—' : `${e.score.toFixed(1)}/5`}
                 </p>
-                {e.criteriaList.length > 0 && (
-                  <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                    {e.criteriaList.map((c) => `${c.label} ${c.value}`).join(' · ')}
-                  </p>
-                )}
+                <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                  سرعة {e.criteria?.speed ?? '—'} · التزام {e.criteria?.commitment ?? '—'} · حضور{' '}
+                  {e.criteria?.attendance ?? '—'}
+                </p>
                 {e.notes && (
                   <p className="text-[12px] mt-1" style={{ color: '#3f4944' }}>
                     {e.notes}

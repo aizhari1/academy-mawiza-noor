@@ -10,6 +10,8 @@ function userIdFromAuthCookies(
     if (!c.name.includes('auth-token') && !c.name.startsWith('sb-')) continue
     const raw = c.value
     if (!raw) continue
+    // القيمة ممكن تكون JSON: {"access_token":"...","user":{"id":"..."}}
+    // أو base64url لـ JWT
     try {
       const decoded = decodeURIComponent(raw)
       if (decoded.startsWith('{') || decoded.startsWith('[')) {
@@ -30,6 +32,7 @@ function userIdFromAuthCookies(
     } catch {
       /* try jwt path */
     }
+    // JWT مباشر
     if (raw.includes('.') && raw.split('.').length >= 2) {
       try {
         const part = raw.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
@@ -43,7 +46,13 @@ function userIdFromAuthCookies(
   return undefined
 }
 
-async function resolveUserAndRole(): Promise<{ userId?: string; role: string }> {
+/** يتأكد إن المستخدم الحالي أدمن أو مشرف */
+export async function requireStaff(): Promise<{
+  ok: boolean
+  userId?: string
+  role?: string
+  error?: string
+}> {
   const supabase = await createClient()
   let userId: string | undefined
 
@@ -76,7 +85,7 @@ async function resolveUserAndRole(): Promise<{ userId?: string; role: string }> 
     }
   }
 
-  if (!userId) return { role: '' }
+  if (!userId) return { ok: false, error: 'غير مصرح — سجّل دخول من جديد' }
 
   let role = ''
   try {
@@ -86,6 +95,7 @@ async function resolveUserAndRole(): Promise<{ userId?: string; role: string }> 
     /* ignore */
   }
 
+  // لو RLS منعت قراءة البروفايل، نقرأ بالـ service role
   if (!role) {
     try {
       const sb = serviceClient()
@@ -96,35 +106,8 @@ async function resolveUserAndRole(): Promise<{ userId?: string; role: string }> 
     }
   }
 
-  return { userId, role }
-}
-
-/** يتأكد إن المستخدم الحالي أدمن أو مشرف */
-export async function requireStaff(): Promise<{
-  ok: boolean
-  userId?: string
-  role?: string
-  error?: string
-}> {
-  const { userId, role } = await resolveUserAndRole()
-  if (!userId) return { ok: false, error: 'غير مصرح — سجّل دخول من جديد' }
   if (role !== 'admin' && role !== 'supervisor') {
     return { ok: false, error: 'للإدارة والإشراف فقط' }
-  }
-  return { ok: true, userId, role }
-}
-
-/** يتأكد إن المستخدم الحالي أدمن فقط */
-export async function requireAdmin(): Promise<{
-  ok: boolean
-  userId?: string
-  role?: string
-  error?: string
-}> {
-  const { userId, role } = await resolveUserAndRole()
-  if (!userId) return { ok: false, error: 'غير مصرح — سجّل دخول من جديد' }
-  if (role !== 'admin') {
-    return { ok: false, error: 'للإدارة فقط' }
   }
   return { ok: true, userId, role }
 }

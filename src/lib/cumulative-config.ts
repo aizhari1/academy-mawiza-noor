@@ -9,7 +9,7 @@
  * {
  *   "weights": { "parent": 0.35, "sup": 0.3, "admin": 0.25, "stability": 0.1 },
  *   "supWeights": { "performance": 0.4, "quality": 0.3, "interaction": 0.2, "camera": 0.1 },
- *   "minEvaluations": 2
+ *   "minEvaluations": 0
  * }
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -78,7 +78,7 @@ export function normalizeCumulativeConfig(raw: unknown): CumulativeConfig {
   }
   // لو كل الأوزان صفر يبقى الإعداد غلط — نرجع للافتراضي
   if (weights.parent + weights.sup + weights.admin + weights.stability <= 0) {
-    return emptyConfig()
+    return { ...d, weights: { ...d.weights }, supWeights: { ...d.supWeights } }
   }
   if (supWeights.performance + supWeights.quality + supWeights.interaction + supWeights.camera <= 0) {
     supWeights.performance = d.supWeights.performance
@@ -96,7 +96,11 @@ export function normalizeCumulativeConfig(raw: unknown): CumulativeConfig {
 /** بيقرأ الإعداد من settings، وأي فشل = الافتراضي (الصفحة متقفش) */
 export async function loadCumulativeConfig(sb: SupabaseClient): Promise<CumulativeConfig> {
   try {
-    const { data } = await sb.from('settings').select('value').eq('key', CUMULATIVE_CONFIG_KEY).maybeSingle()
+    const { data } = await sb
+      .from('settings')
+      .select('value')
+      .eq('key', CUMULATIVE_CONFIG_KEY)
+      .maybeSingle()
     if (!data?.value) return emptyConfig()
     return normalizeCumulativeConfig(JSON.parse(String(data.value)))
   } catch {

@@ -6,7 +6,7 @@ import { recordAttendance, getSessionPreview } from '@/app/actions/attendance'
 import { getMySessionRoom } from '@/app/actions/ensure-teacher'
 import Link from 'next/link'
 import { normalizePhone } from '@/lib/whatsapp'
-import { nextPackageSessionNum, packageSize } from '@/lib/dues'
+import { displaySessionInPackage, nextPackageSessionNum, packageSize } from '@/lib/dues'
 
 type Student = {
   id: string
@@ -22,6 +22,7 @@ type Student = {
 export default function TeacherSessionPage() {
   const [students, setStudents] = useState<Student[]>([])
   const [monthCounts, setMonthCounts] = useState<Record<string, number>>({})
+  const [links, setLinks] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<Student | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -31,6 +32,7 @@ export default function TeacherSessionPage() {
   const [serverNum, setServerNum] = useState<number | null>(null)
   const [todayExisting, setTodayExisting] = useState(false)
   const previewFor = useRef<string | null>(null)
+  const [lastReport, setLastReport] = useState<{ title: string; text: string } | null>(null)
 
   const [hifzFrom, setHifzFrom] = useState('')
   const [hifzTo, setHifzTo] = useState('')
@@ -53,7 +55,6 @@ export default function TeacherSessionPage() {
   const [recentPast, setRecentPast] = useState('')
   const [farPast, setFarPast] = useState('')
   const [arabicLang, setArabicLang] = useState('')
-  const showFormRef = useRef(false)
 
   async function loadRoom() {
     setLoadErr('')
@@ -71,7 +72,10 @@ export default function TeacherSessionPage() {
       const list = (room.students || []) as Student[]
       setStudents(list)
       setMonthCounts(((room as any).monthCounts || {}) as Record<string, number>)
-      if (!list.length) setLoadErr(room.error || 'مفيش طلاب نشطين مربوطين بيك')
+      setLinks(((room as any).links || {}) as Record<string, string>)
+      if (!list.length) {
+        setLoadErr(room.error || 'مفيش طلاب نشطين مربوطين بيك')
+      }
     } catch (e: any) {
       const m = String(e?.message || '')
       if (m.includes('Failed to fetch') || m.includes('NetworkError') || m.includes('fetch')) {
@@ -92,6 +96,8 @@ export default function TeacherSessionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const showFormRef = useRef(false)
+
   async function freshStudent(id: string) {
     try {
       const room = await getMySessionRoom()
@@ -101,7 +107,7 @@ export default function TeacherSessionPage() {
       setStudents((prev) => prev.map((x) => (x.id === id ? { ...x, ...(row as any) } : x)))
       setSelected((cur) => (cur && cur.id === id ? { ...cur, ...(row as any) } : cur))
     } catch {
-      /* */
+      /* نكمّل بالبيانات الحالية */
     }
   }
 
@@ -129,6 +135,7 @@ export default function TeacherSessionPage() {
     setArabicLang('')
     setPreview('')
     setMsg('')
+    setLastReport(null)
     setShowForm(true)
     setServerNum(null)
     setTodayExisting(false)
@@ -137,6 +144,24 @@ export default function TeacherSessionPage() {
       if (previewFor.current === s.id && typeof r?.sessionNum === 'number') {
         setServerNum(r.sessionNum)
         setTodayExisting(!!r.alreadyToday)
+      }
+      const lr = r?.lastReport
+      if (previewFor.current === s.id && lr) {
+        const fill = (set: (f: (c: string) => string) => void, v: any) => {
+          if (v) set((c) => c || String(v))
+        }
+        fill(setNewMem, lr.new_memorization)
+        fill(setRecentPast, lr.recent_past)
+        fill(setFarPast, lr.far_past)
+        fill(setArabicLang, lr.arabic_lang)
+        fill(setTarbiya, lr.tarbiya_note)
+        fill(setSharii, lr.sharii_note)
+        fill(setHifzFrom, lr.hifz_from)
+        fill(setHifzTo, lr.hifz_to)
+        fill(setMurajaFrom, lr.muraja_from)
+        fill(setMurajaTo, lr.muraja_to)
+        fill(setTajweed, lr.tajweed_notes)
+        setLastReport({ title: String(lr.session_date || '').slice(0, 10), text: '' })
       }
     })
   }
@@ -189,7 +214,6 @@ export default function TeacherSessionPage() {
       '',
       '',
       '',
-      '',
       line,
       '🗓 حلقة يوم: ' + DAYS[now.getDay()],
       '',
@@ -214,25 +238,7 @@ export default function TeacherSessionPage() {
   useEffect(() => {
     if (selected && showForm && !saved) buildPreview()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    selected,
-    showForm,
-    saved,
-    attend,
-    duration,
-    scoreNew,
-    scoreRecent,
-    scoreFar,
-    tarbiya,
-    sharii,
-    newMem,
-    recentPast,
-    farPast,
-    arabicLang,
-    teacherName,
-    serverNum,
-    todayExisting,
-  ])
+  }, [selected, showForm, saved, attend, duration, scoreNew, scoreRecent, scoreFar, tarbiya, sharii, newMem, recentPast, farPast, arabicLang, teacherName, serverNum, todayExisting])
 
   function save() {
     if (!selected) return
@@ -339,6 +345,17 @@ export default function TeacherSessionPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {links[s.id] && (
+                <a
+                  href={links[s.id]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-full text-[12px] font-bold"
+                  style={{ background: '#e8f0fe', color: '#1a56c4' }}
+                >
+                  🔗 دخول الحلقة
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => openReport(s, 'تم الحضور')}
@@ -381,10 +398,7 @@ export default function TeacherSessionPage() {
       </main>
 
       {showForm && selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
-          style={{ background: 'rgba(0,0,0,.45)' }}
-        >
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,.45)' }}>
           <div className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-4">
             <div className="flex justify-between items-center mb-3">
               <h2 className="font-bold text-[15px]" style={{ color: '#00513c' }}>
@@ -396,11 +410,14 @@ export default function TeacherSessionPage() {
               </button>
             </div>
             {todayExisting && (
-              <p
-                className="text-[12px] font-bold px-3 py-2 rounded-xl mb-2"
-                style={{ background: '#fff4d6', color: '#7a5600' }}
-              >
+              <p className="text-[12px] font-bold px-3 py-2 rounded-xl mb-2" style={{ background: '#fff4d6', color: '#7a5600' }}>
                 عنده تقرير النهارده بالفعل (حصة {serverNum}) — الحفظ هيعدّل نفس التقرير ومش هيضيف حصة جديدة.
+              </p>
+            )}
+
+            {lastReport && !todayExisting && (
+              <p className="text-[12px] font-bold px-3 py-2 rounded-xl mb-2" style={{ background: '#e8f7f0', color: '#176b52' }}>
+                الخانات اتملت من آخر تقرير ({lastReport.title}) — عدّل بس اللي اتغيّر.
               </p>
             )}
 
@@ -431,33 +448,19 @@ export default function TeacherSessionPage() {
             {attend !== 'لم يحضر' && (
               <>
                 <div className="grid grid-cols-3 gap-2 mb-2">
-                  {(
-                    [
-                      ['درجة الحفظ الجديد', scoreNew, setScoreNew],
-                      ['درجة الماضي القريب', scoreRecent, setScoreRecent],
-                      ['درجة الماضي البعيد', scoreFar, setScoreFar],
-                    ] as const
-                  ).map(([l, v, set]) => (
+                  {([
+                    ['درجة الحفظ الجديد', scoreNew, setScoreNew],
+                    ['درجة الماضي القريب', scoreRecent, setScoreRecent],
+                    ['درجة الماضي البعيد', scoreFar, setScoreFar],
+                  ] as const).map(([l, v, set]) => (
                     <div key={l}>
                       <label className="text-[11px] font-bold block">{l} (من 10)</label>
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={10}
-                        value={v}
-                        onChange={(e) => set(e.target.value)}
-                      />
+                      <input className="input" type="number" min={0} max={10} value={v} onChange={(e) => set(e.target.value)} />
                     </div>
                   ))}
                 </div>
                 <label className="text-[12px] font-bold block">الحفظ الجديد (الواجب)</label>
-                <input
-                  className="input mb-2"
-                  value={newMem}
-                  onChange={(e) => setNewMem(e.target.value)}
-                  placeholder="سورة الدخان من 18 إلى 39"
-                />
+                <input className="input mb-2" value={newMem} onChange={(e) => setNewMem(e.target.value)} placeholder="سورة الدخان من 18 إلى 39" />
                 <label className="text-[12px] font-bold block">الماضي القريب</label>
                 <input className="input mb-2" value={recentPast} onChange={(e) => setRecentPast(e.target.value)} />
                 <label className="text-[12px] font-bold block">الماضي البعيد</label>
@@ -511,11 +514,7 @@ export default function TeacherSessionPage() {
                   </button>
                 </>
               )}
-              <button
-                type="button"
-                className="btn-primary py-2.5"
-                onClick={() => copyText(saved ? preview : buildPreview())}
-              >
+              <button type="button" className="btn-primary py-2.5" onClick={() => copyText(saved ? preview : buildPreview())}>
                 {copied ? '✓ تم النسخ' : 'نسخ التقرير'}
               </button>
               <button
@@ -526,20 +525,12 @@ export default function TeacherSessionPage() {
               >
                 إرسال واتساب
               </button>
-              <button
-                type="button"
-                className="py-2.5 text-[13px] font-bold"
-                style={{ color: '#6f7974' }}
-                onClick={() => setShowForm(false)}
-              >
+              <button type="button" className="py-2.5 text-[13px] font-bold" style={{ color: '#6f7974' }} onClick={() => setShowForm(false)}>
                 إغلاق
               </button>
             </div>
             {msg && (
-              <p
-                className="mt-3 text-center text-[13px] font-bold"
-                style={{ color: msg.startsWith('خطأ') ? '#ba1a1a' : '#176b52' }}
-              >
+              <p className="mt-3 text-center text-[13px] font-bold" style={{ color: msg.startsWith('خطأ') ? '#ba1a1a' : '#176b52' }}>
                 {msg}
               </p>
             )}

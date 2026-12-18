@@ -9,18 +9,18 @@ export const dynamic = 'force-dynamic'
 export default async function CumulativePage({
   searchParams,
 }: {
-  searchParams: Promise<{ m?: string; month?: string }>
+  searchParams: Promise<{ month?: string }>
 }) {
   const auth = await requireAdmin()
   if (!auth.ok) redirect('/login')
   const sp = await searchParams
-  const month = sp.m || sp.month || currentMonthKey()
+  const month = sp.month || currentMonthKey()
   const rows = await computeCumulative(month)
 
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-16" style={{ background: '#eefdf6' }}>
       <header className="px-4 py-3 flex items-center gap-3">
-        <Link href="/admin/more" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
+        <Link href="/admin" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
           <span className="material-symbols-outlined">arrow_forward</span>
         </Link>
         <div className="flex-1">
@@ -42,7 +42,7 @@ export default async function CumulativePage({
         {rows.map((r) => (
           <Link
             key={r.id}
-            href={`/admin/cumulative/${r.id}?m=${month}`}
+            href={`/admin/cumulative/${r.id}?month=${month}`}
             className="card p-3.5 flex items-start gap-3 block"
           >
             <span

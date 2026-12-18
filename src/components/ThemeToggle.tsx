@@ -20,10 +20,12 @@ function applyTheme(mode: 'light' | 'dark') {
   } catch {
     /* ignore */
   }
+  // حدّث لون شريط المتصفح
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', mode === 'dark' ? '#0d1a15' : '#176b52')
 }
 
+/** زر الوضع الليلي / النهاري */
 export function ThemeToggle() {
   const [mode, setMode] = useState<'light' | 'dark'>('light')
   const [ready, setReady] = useState(false)

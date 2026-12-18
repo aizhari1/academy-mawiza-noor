@@ -4,6 +4,10 @@ import { useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { loadSessionBackup, saveSessionBackup, loadRoleBackup, saveRoleBackup } from '@/lib/session-persist'
 
+/**
+ * يستعيد الجلسة من localStorage لو الكوكي اختفت مؤقتًا (تحديث / WebView).
+ * لا يعمل تسجيل خروج تلقائي.
+ */
 export function SessionRestorer() {
   useEffect(() => {
     let cancelled = false

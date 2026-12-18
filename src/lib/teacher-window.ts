@@ -2,6 +2,11 @@ import { currentMonthKey, monthBounds } from '@/lib/dues'
 
 type Sb = { from: (t: string) => any }
 
+/**
+ * نافذة عدّ حصص المعلم: من أول الشهر الحالي (بتصفّر لوحدها يوم 1)
+ * ولو الإدارة سوّت راتبه الشهر ده، العدّ يبدأ من بعد تاريخ آخر تسوية.
+ * (عدّاد الطالب "N من 12" منفصل تمامًا ومش متأثر بده)
+ */
 export async function teacherCountWindow(
   sb: Sb,
   teacher: { id: string; name?: string | null }
@@ -28,5 +33,6 @@ export async function teacherCountWindow(
   } catch {
     settledOn = null
   }
+  // الحصص اللي تاريخها > تاريخ التسوية بس هي اللي بتتعد بعد التسوية
   return { key, start, end, settledOn, after: settledOn }
 }

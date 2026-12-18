@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/courses'
 import { createClient } from '@/lib/supabase/server'
-import { loadSessionRatings, criteriaList } from '@/lib/teacher-ratings'
+import { loadSessionRatings } from '@/lib/teacher-ratings'
 import EvalClient from './EvalClient'
 
 export const dynamic = 'force-dynamic'
@@ -37,7 +37,7 @@ export default async function AdminEvalPage() {
     score: Number(l.details?.score || 0),
     notes: l.details?.notes ?? null,
     date: String(l.created_at).slice(0, 10),
-    criteria: criteriaList(l.details?.criteria),
+    criteria: l.details?.criteria || null,
   }))
 
   const parentEvals = (parentLogs || []).map((e: any) => {

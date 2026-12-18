@@ -12,10 +12,7 @@ export default function MyCourses({ code }: { code: string }) {
 
   useEffect(() => {
     let alive = true
-    fetch('/api/student-courses?code=' + encodeURIComponent(code))
-      .then((r) => r.json())
-      .then((j) => alive && setCourses(j.courses || []))
-      .catch(() => alive && setCourses([]))
+    fetch('/api/student-courses?code=' + encodeURIComponent(code)).then((r) => r.json()).then((j) => alive && setCourses(j.courses || [])).catch(() => alive && setCourses([]))
     return () => { alive = false }
   }, [code])
 

@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import AnalyticsTabs from '@/components/AnalyticsTabs'
 
 export default async function AnalyticsPage() {
   const supabase = await createClient()
@@ -45,6 +46,7 @@ export default async function AnalyticsPage() {
           <p className="text-[11px]" style={{ color: '#6f7974' }}>الباقات · الطلاب · المستحقات</p>
         </div>
       </header>
+      <AnalyticsTabs active="analytics" />
 
       <section className="px-4 mb-4">
         <div className="grid grid-cols-3 gap-2">
@@ -53,20 +55,20 @@ export default async function AnalyticsPage() {
             <p className="text-[10px]" style={{ color: '#6f7974' }}>نشط</p>
           </div>
           <div className="card p-3 text-center">
-            <p className="text-[20px] font-bold" style={{ color: '#d49a35' }}>{paused.length}</p>
-            <p className="text-[10px]" style={{ color: '#6f7974' }}>متوقف</p>
+            <p className="text-[20px] font-bold" style={{ color: '#755b1b' }}>{paused.length}</p>
+            <p className="text-[10px]" style={{ color: '#6f7974' }}>موقوف</p>
           </div>
           <div className="card p-3 text-center">
-            <p className="text-[20px] font-bold" style={{ color: '#ba1a1a' }}>{withdrawn.length}</p>
+            <p className="text-[20px] font-bold" style={{ color: '#93000a' }}>{withdrawn.length}</p>
             <p className="text-[10px]" style={{ color: '#6f7974' }}>منسحب</p>
           </div>
         </div>
       </section>
 
       <section className="px-4 mb-4">
-        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>توزيع الباقات (الطلاب النشطين)</h2>
+        <h2 className="text-[13px] font-bold mb-2" style={{ color: '#3f4944' }}>توزيع الباقات (النشطين)</h2>
         {maxPkg && (
-          <div className="card p-3 mb-2" style={{ background: '#e8f7f0' }}>
+          <div className="card p-3 mb-2">
             <p className="text-[12px]" style={{ color: '#6f7974' }}>أكثر باقة مشتركة</p>
             <p className="text-[15px] font-bold" style={{ color: '#176b52' }}>
               {maxPkg.sessions} حصة/شهر — {maxPkg.count} طالب

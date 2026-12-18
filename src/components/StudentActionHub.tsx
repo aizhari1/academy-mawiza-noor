@@ -12,68 +12,66 @@ type Props = {
   initialStudentId?: string
 }
 
-const ACTIONS = (role: 'admin' | 'supervisor', s: SearchStudent) => {
-  const base = role === 'admin' ? '/admin' : '/supervisor'
-  return [
-    {
-      href: `/admin/session-eval?student=${s.id}`,
-      icon: 'rate_review',
-      title: 'تقييم حصة المعلم',
-      desc: 'أداء · صوت · عمل الطالب',
-    },
-    {
-      href: `/admin/schedule?student=${s.id}`,
-      icon: 'fact_check',
-      title: 'الحضور والتحضير',
-      desc: 'أرشيف الحصص · تسجيل حضور/غياب',
-    },
-    {
-      href: `${base === '/admin' ? '/admin/students' : '/admin/students'}/${s.id}`,
-      icon: 'person',
-      title: 'ملف الطالب',
-      desc: 'بيانات · حالة · تفاصيل',
-    },
-    {
-      href: role === 'admin' ? `/admin/payments?student=${s.id}` : `/supervisor/payment?student=${s.id}`,
-      icon: 'payments',
-      title: 'تسجيل دفعة',
-      desc: 'مالية · طرق الدفع',
-    },
-    {
-      href:
-        role === 'admin'
-          ? `/admin/edit-session?id=${s.id}`
-          : `/supervisor/edit-student?id=${s.id}`,
-      icon: 'edit_note',
-      title: 'تعديل رقم الحصة',
-      desc: 'آخر حصة مسجّلة',
-    },
-    {
-      href: `/admin/transfer?student=${s.id}`,
-      icon: 'swap_horiz',
-      title: 'نقل / تغيير معلم',
-      desc: 'تحويل لمعلم آخر',
-    },
-    {
-      href: `/admin/notes?student=${s.id}`,
-      icon: 'sticky_note_2',
-      title: 'ملاحظات',
-      desc: 'ملاحظات الإدارة',
-    },
-    {
-      href: `/admin/certificates/new?student=${s.id}`,
-      icon: 'workspace_premium',
-      title: 'شهادة',
-      desc: 'شهادة تقدير قابلة للمشاركة',
-    },
-    {
-      href: `/student?code=${encodeURIComponent(s.code)}`,
-      icon: 'school',
-      title: 'بوابة الطالب',
-      desc: 'عرض كما يراه الطالب',
-    },
-  ]
-}
+const ACTIONS = (role: 'admin' | 'supervisor', s: SearchStudent) => [
+  {
+    href: `/admin/session-desk?student=${s.id}`,
+    icon: 'rate_review',
+    title: 'حضور وتقييم الحصة',
+    desc: 'المعلم · الطالب · الكاميرا · الجودة · الإرسال — كله في صفحة واحدة',
+  },
+  {
+    href: `/admin/transfer?student=${s.id}`,
+    icon: 'swap_horiz',
+    title: 'تغيير المعلم / النقل',
+    desc: 'تحويل لمعلم آخر',
+  },
+  ...(role === 'admin'
+    ? [
+        {
+          href: `/admin/session-settle?student=${s.id}`,
+          icon: 'tune',
+          title: 'حصص المعلم عند الطالب',
+          desc: 'إضافة / حذف عدّاد الحصص',
+        },
+      ]
+    : []),
+  {
+    href: `/admin/students/${s.id}`,
+    icon: 'person',
+    title: 'ملف الطالب',
+    desc: 'بيانات · حالة · تفاصيل',
+  },
+  {
+    href: role === 'admin' ? `/admin/payments?student=${s.id}` : `/supervisor/payment?student=${s.id}`,
+    icon: 'payments',
+    title: 'تسجيل دفعة',
+    desc: 'مالية · طرق الدفع',
+  },
+  {
+    href: `/supervisor/edit-student?id=${s.id}`,
+    icon: 'edit_note',
+    title: 'تعديل بيانات وعدّاد الطالب',
+    desc: 'عدّاد الحصص · الباقة · السعر',
+  },
+  {
+    href: `/admin/notes?student=${s.id}`,
+    icon: 'sticky_note_2',
+    title: 'ملاحظات',
+    desc: 'ملاحظات الإدارة',
+  },
+  {
+    href: `/admin/certificates/new?student=${s.id}`,
+    icon: 'workspace_premium',
+    title: 'شهادة',
+    desc: 'طباعة شهادة',
+  },
+  {
+    href: `/student?code=${encodeURIComponent(s.code)}`,
+    icon: 'school',
+    title: 'بوابة الطالب',
+    desc: 'عرض كما يراه الطالب',
+  },
+]
 
 export default function StudentActionHub({ role, backHref, initialStudentId }: Props) {
   const [students, setStudents] = useState<SearchStudent[]>([])
@@ -106,7 +104,7 @@ export default function StudentActionHub({ role, backHref, initialStudentId }: P
       }))
       setStudents(list)
       if (initialStudentId) {
-        const found = list.find((x: SearchStudent) => x.id === initialStudentId)
+        const found = list.find((s: SearchStudent) => s.id === initialStudentId)
         if (found) setSelected(found)
       }
       setLoading(false)
@@ -161,7 +159,7 @@ export default function StudentActionHub({ role, backHref, initialStudentId }: P
             </p>
             {ACTIONS(role, selected).map((a) => (
               <Link
-                key={a.href}
+                key={a.title}
                 href={a.href}
                 className="flex items-center gap-3 bg-white rounded-2xl p-4 shadow-sm"
               >

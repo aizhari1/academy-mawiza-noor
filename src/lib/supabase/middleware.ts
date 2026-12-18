@@ -11,6 +11,61 @@ function homeForRole(r: string) {
   return '/admin'
 }
 
+/** أي مسار شغل يومي للإشراف — يعدي لو فيه جلسة */
+function isStaffWorkPath(pathname: string): boolean {
+  if (pathname.startsWith('/supervisor')) return true
+  if (pathname.includes('session-desk')) return true
+  if (pathname.includes('session-eval')) return true
+  if (pathname.includes('session-settle')) return true
+  if (pathname.includes('teacher-absences')) return true
+  if (pathname.includes('teacher-eval')) return true
+  if (pathname.includes('/admin/today')) return true
+  if (pathname.includes('/admin/attended')) return true
+  if (pathname.includes('/admin/students')) return true
+  if (pathname.includes('/admin/student-hub')) return true
+  if (pathname.includes('/admin/fixed-schedule')) return true
+  if (pathname.includes('/admin/schedule')) return true
+  if (pathname.includes('/admin/transfer')) return true
+  if (pathname.includes('/admin/certificates')) return true
+  if (pathname.includes('/admin/finance')) return true
+  if (pathname.includes('/admin/notes')) return true
+  if (pathname.includes('/admin/chat')) return true
+  if (pathname.includes('/admin/evaluations')) return true
+  if (pathname.includes('/admin/subscriptions-log')) return true
+  if (pathname.includes('/admin/edit-session')) return true
+  if (pathname.includes('/admin/sessions-detail')) return true
+  if (pathname.includes('/admin/families')) return true
+  if (pathname.includes('/admin/reports')) return true
+  if (pathname.includes('/admin/trials')) return true
+  if (pathname.includes('/admin/bulk-fees')) return true
+  return false
+}
+
+/** صفحات الإدارة فقط — ممنوعة على الإشراف */
+function isAdminOnly(pathname: string): boolean {
+  if (pathname === '/admin' || pathname === '/admin/') return true
+  const blocked = [
+    '/admin/users',
+    '/admin/payroll',
+    '/admin/cashbox',
+    '/admin/income',
+    '/admin/permissions',
+    '/admin/landing',
+    '/admin/features',
+    '/admin/packages',
+    '/admin/activity',
+    '/admin/analytics',
+    '/admin/monthly',
+    '/admin/more',
+    '/admin/settings',
+    '/admin/courses',
+    '/admin/recommendations',
+    '/admin/supervisors',
+    '/admin/cumulative',
+  ]
+  return blocked.some((p) => pathname === p || pathname.startsWith(p + '/'))
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
@@ -111,25 +166,9 @@ export async function updateSession(request: NextRequest) {
       }
 
       if (pathname.startsWith('/admin')) {
-        const supervisorAllowed =
-          pathname.startsWith('/admin/notes') ||
-          pathname.startsWith('/admin/students') ||
-          pathname.startsWith('/admin/today') ||
-          pathname.startsWith('/admin/session-desk') ||
-          pathname.startsWith('/admin/finance') ||
-          pathname.startsWith('/admin/fixed-schedule') ||
-          pathname.startsWith('/admin/schedule') ||
-          pathname.startsWith('/admin/subscriptions-log') ||
-          pathname.startsWith('/admin/transfer') ||
-          pathname.startsWith('/admin/supervisor-eval') ||
-          pathname.startsWith('/admin/evaluations') ||
-          pathname.startsWith('/admin/reports') ||
-          pathname.startsWith('/admin/families') ||
-          pathname.startsWith('/admin/chat')
-
         if (role === 'admin') {
           // ok
-        } else if (role === 'supervisor' && supervisorAllowed) {
+        } else if (role === 'supervisor' && isStaffWorkPath(pathname) && !isAdminOnly(pathname)) {
           // ok
         } else {
           return deny()
@@ -144,17 +183,6 @@ export async function updateSession(request: NextRequest) {
         return deny()
       }
 
-      if (
-        role === 'supervisor' &&
-        (pathname.startsWith('/admin/monthly') ||
-          pathname.startsWith('/admin/analytics') ||
-          pathname.startsWith('/admin/cashbox') ||
-          pathname.startsWith('/admin/users') ||
-          pathname.startsWith('/admin/payroll') ||
-          pathname === '/admin')
-      ) {
-        return deny()
-      }
     }
 
     if (!user && isPublic && request.cookies.get(ROLE_COOKIE)) {

@@ -46,7 +46,7 @@ export default async function StudentsPage({
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
       <header
-        className="sticky top-0 z-40 px-4 py-3 flex items-center justify-between backdrop-blur-md top-safe"
+        className="sticky top-0 z-40 px-4 py-3 flex items-center justify-between backdrop-blur-md"
         style={{ background: 'rgba(238,253,246,0.92)' }}
       >
         <div className="flex items-center gap-2">
@@ -92,6 +92,24 @@ export default async function StudentsPage({
             )
           })}
         </div>
+
+        <Link
+          href="/admin/bulk-fees"
+          className="block text-center text-[13px] font-bold py-2.5 rounded-xl mb-3 bg-white"
+          style={{ color: '#755b1b', border: '1px solid #f0d9a8' }}
+        >
+          تعميم الرسوم (إشراف / إعلانات) وأرباح الطلاب ←
+        </Link>
+
+        {params.status === 'تجريبي' && (
+          <Link
+            href="/admin/trials"
+            className="block text-center text-[13px] font-bold py-2.5 rounded-xl mb-3 bg-white"
+            style={{ color: '#176b52', border: '1px solid #cde8dc' }}
+          >
+            متابعة الحصص التجريبية والمحتملين ←
+          </Link>
+        )}
 
         <StudentsLiveSearch students={list} hrefPrefix="/admin/students" />
       </main>

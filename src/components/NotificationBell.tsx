@@ -1,5 +1,7 @@
 'use client'
 
+import { BRAND_ICON_192 } from '@/lib/brand-logo'
+
 import { useCallback, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import {
@@ -73,7 +75,7 @@ export function NotificationBell({ hrefAll = '/teacher/notifications' }: { hrefA
       try {
         new Notification(n.title, {
           body: n.body,
-          icon: '/icons/icon-192.png',
+          icon: BRAND_ICON_192,
           tag: n.id,
           dir: 'rtl',
           lang: 'ar',
@@ -128,11 +130,11 @@ export function NotificationBell({ hrefAll = '/teacher/notifications' }: { hrefA
     }
     const u = items.find((i) => !i.read_at)
     try {
-      if (u) new Notification(u.title, { body: u.body, icon: '/icons/icon-192.png', dir: 'rtl' })
+      if (u) new Notification(u.title, { body: u.body, icon: BRAND_ICON_192, dir: 'rtl' })
       else
         new Notification('إشعارات موعظة ونور', {
           body: 'هتوصلك تنبيهات لو فاتتك حصة أو عندك جدول اليوم',
-          icon: '/icons/icon-192.png',
+          icon: BRAND_ICON_192,
           dir: 'rtl',
         })
     } catch {

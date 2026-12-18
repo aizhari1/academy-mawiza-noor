@@ -20,6 +20,9 @@ export function OpenSettleButtons() {
           مسير الرواتب · تسوية / صرف المعلمين
         </button>
       </form>
+      <p className="text-center text-[11px]" style={{ color: '#6f7974' }}>
+        لو الزرار واقف انسخ الرابط: /admin/session-settle أو /admin/payroll
+      </p>
     </div>
   )
 }

@@ -1,7 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { countSessionRatings, loadSessionRatings, criteriaList } from '@/lib/teacher-ratings'
+import { countSessionRatings, loadSessionRatings } from '@/lib/teacher-ratings'
+import { fmtDate } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
@@ -75,7 +76,7 @@ export default async function EvaluationsPage() {
               : ''}
           </p>
           <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
-            الدرجة = متوسط الأداء والجودة وقت الحفظ
+            الدرجة = متوسط الأداء والجودة
           </p>
           <div className="space-y-2">
             {sessionRatings.map((r) => (
@@ -85,7 +86,7 @@ export default async function EvaluationsPage() {
                     <p className="font-bold truncate">{r.teacherName}</p>
                     <p className="text-[11px]" style={{ color: '#6f7974' }}>
                       {r.studentName ? `${r.studentName} · ` : ''}
-                      حصة {r.sessionDate || r.createdAt.slice(0, 10)}
+                      حصة {fmtDate(r.sessionDate || r.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
                       {r.evaluatorName
                         ? ` · ${r.evaluatorRole === 'admin' ? 'إدارة' : 'إشراف'}: ${r.evaluatorName}`
                         : ''}
@@ -115,29 +116,28 @@ export default async function EvaluationsPage() {
                     </div>
                   ))}
                 </div>
-                {(() => {
-                  const w = r.studentWork
-                  const items = [
-                    { l: 'حفظ', v: w.memorization },
-                    { l: 'تجويد', v: w.tajweed },
-                    { l: 'مراجعة', v: w.review },
-                    { l: 'واجب', v: w.homework },
-                  ].filter((x) => x.v != null)
-                  if (!items.length) return null
-                  return (
-                    <p className="text-[11px] mt-2" style={{ color: '#3f4944' }}>
-                      عمل الطالب: {items.map((x) => `${x.l} ${x.v}/5`).join(' · ')}
+                {r.hasWork ? (
+                  <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
+                    الدرجة = نصف حصة ونصف عمل الطالب
+                  </p>
+                ) : (
+                  r.score != null &&
+                  r.performance != null &&
+                  r.quality != null &&
+                  Math.abs(r.score - Math.round(((r.performance + r.quality) / 2) * 10) / 10) > 0.1 && (
+                    <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
+                      الدرجة المسجّلة من تقييم أقدم كان بيحسب معايير زيادة
                     </p>
                   )
-                })()}
+                )}
                 {r.extraCriteria.length > 0 && (
                   <p className="text-[11px] mt-2" style={{ color: '#755b1b' }}>
                     ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}
                   </p>
                 )}
-                {r.notes && (
+                {r.noteText && (
                   <p className="text-[12px] mt-2" style={{ color: '#3f4944' }}>
-                    {r.notes}
+                    {r.noteText}
                   </p>
                 )}
               </div>
@@ -185,16 +185,16 @@ export default async function EvaluationsPage() {
           <div className="space-y-2">
             {adminEvals.map((e: any) => {
               const d = e.details || {}
-              const crit = criteriaList(d.criteria)
               return (
                 <div key={e.id} className="card p-3.5 text-[13px]">
                   <p className="font-bold">{d.teacher_name || d.supervisor_name || '—'}</p>
                   <p style={{ color: '#176b52' }}>
                     الدرجة: {Number(d.score || 0) > 0 ? `${Number(d.score).toFixed(1)}/5` : '—'}
                   </p>
-                  {crit.length > 0 && (
+                  {d.criteria && (
                     <p className="text-[11px]" style={{ color: '#6f7974' }}>
-                      {crit.map((c) => `${c.label} ${c.value}`).join(' · ')}
+                      سرعة {d.criteria.speed ?? '—'} · التزام {d.criteria.commitment ?? '—'} · حضور{' '}
+                      {d.criteria.attendance ?? '—'}
                     </p>
                   )}
                   {d.notes && (

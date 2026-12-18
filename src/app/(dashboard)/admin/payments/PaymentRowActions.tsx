@@ -4,7 +4,6 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { deletePayment, updatePayment, updatePaymentMethod } from './actions'
 import { PAYMENT_METHODS, methodLabel, methodColor, normalizeMethod } from '@/lib/payment-methods'
-import { ArabicDateField } from '@/components/ArabicDateField'
 
 type Pay = {
   id: string
@@ -141,7 +140,12 @@ export function PaymentRowActions({ payment }: { payment: Pay }) {
               style={{ borderColor: '#cde8dc' }}
               placeholder="المبلغ"
             />
-            <ArabicDateField name="payment_date" defaultValue={date}
+            <input
+              name="payment_date"
+              type="date"
+              defaultValue={date}
+              className="rounded-lg border px-2 py-1.5 text-[12px]"
+              style={{ borderColor: '#cde8dc' }}
             />
           </div>
           <select
@@ -187,5 +191,6 @@ export function PaymentRowActions({ payment }: { payment: Pay }) {
   )
 }
 
+// silence unused import warnings in some bundlers
 void methodLabel
 void methodColor

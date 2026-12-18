@@ -1,16 +1,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { requireAdmin } from '@/lib/auth-guards'
+import { requireAdmin } from '@/lib/courses'
 import PackageEditor from './PackageEditor'
 
 export const dynamic = 'force-dynamic'
 
 export default async function PackagesPage() {
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
   if (!(await requireAdmin()).ok) redirect('/login')
 

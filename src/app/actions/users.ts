@@ -72,7 +72,7 @@ export async function addUser(formData: FormData) {
   if (!code || !fullName || !password) return { error: 'الكود والاسم وكلمة المرور مطلوبة' }
   if (password.length < 6) return { error: 'كلمة المرور 6 أحرف على الأقل' }
   const admin = service()
-  const email = `${code}@ashbal.local`
+  const email = `${code}@mawiza.local`
   const { data: created, error: authErr } = await admin.auth.admin.createUser({
     email,
     password,
