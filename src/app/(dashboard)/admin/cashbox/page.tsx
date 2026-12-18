@@ -3,6 +3,7 @@ import { serviceClient } from '@/lib/supabase/service'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { CashboxForm } from './CashboxForm'
+import { ExpenseRow } from './ExpenseRow'
 import { currentMonthKey, monthBounds, monthLabelAr, todayKey } from '@/lib/dues'
 import { fetchAllRows, methodLabel } from '@/lib/fetch-all'
 
@@ -47,16 +48,18 @@ export default async function CashboxPage({ searchParams }: { searchParams: Prom
         .from('activity_log')
         .select('id, details, created_at')
         .eq('action', 'finance_expense')
-        .gte('created_at', addDay(start, -1))
-        .lte('created_at', addDay(end, 2))
+        .gte('created_at', addDay(start, -5))
+        .lte('created_at', addDay(end, 70))
         .order('created_at', { ascending: false })
         .range(f, t)
     ),
   ])
-  const expenses = expenseRaw.filter((e) => {
-    const d = todayKey(new Date(e.created_at))
-    return d >= start && d <= end
-  })
+  const expenseMonth = (e: any) => {
+    const m = e?.details?.month
+    if (typeof m === 'string' && /^\d{4}-\d{2}$/.test(m)) return m
+    return todayKey(new Date(e.created_at)).slice(0, 7)
+  }
+  const expenses = expenseRaw.filter((e) => expenseMonth(e) === month)
 
   const income = payments.reduce((s, p) => s + Number(p.amount || 0), 0)
   const expenseTotal = expenses.reduce((s, e) => s + Number(e.details?.amount || 0), 0)
@@ -143,12 +146,13 @@ export default async function CashboxPage({ searchParams }: { searchParams: Prom
           })}
         </section>
 
-        {month === thisMonth && (
-          <section className="bg-white rounded-2xl p-4 shadow-sm mb-4">
-            <h2 className="text-[14px] font-bold mb-3">تسجيل مصروف</h2>
-            <CashboxForm />
-          </section>
-        )}
+        <section className="bg-white rounded-2xl p-4 shadow-sm mb-4">
+          <h2 className="text-[14px] font-bold mb-3">تسجيل مصروف</h2>
+          <p className="text-[11px] text-[#6f7974] mb-2">
+            اختار شهر الاستحقاق (مثلاً نوفمبر) حتى لو بتدفع النهارده في ديسمبر.
+          </p>
+          <CashboxForm />
+        </section>
 
         <h2 className="text-[14px] font-bold mb-2">
           مصروفات {monthLabelAr(month)} ({expenses.length})
@@ -160,15 +164,17 @@ export default async function CashboxPage({ searchParams }: { searchParams: Prom
         )}
         <div className="space-y-2 mb-5">
           {expenses.map((e) => {
-            const d = e.details as { amount?: number; category?: string; description?: string }
+            const d = e.details as { amount?: number; category?: string; description?: string; month?: string }
             return (
-              <div key={e.id} className="bg-white rounded-xl p-3 flex justify-between text-[13px] shadow-sm">
-                <div>
-                  <p className="font-semibold">{d?.category || 'مصروف'}</p>
-                  <p className="text-[11px] text-[#6f7974]">{d?.description || todayKey(new Date(e.created_at))}</p>
-                </div>
-                <span className="font-bold text-[#ba1a1a]">-{Number(d?.amount || 0).toLocaleString('en-US')}</span>
-              </div>
+              <ExpenseRow
+                key={e.id}
+                id={e.id}
+                amount={Number(d?.amount || 0)}
+                category={d?.category || 'مصروف'}
+                description={d?.description || ''}
+                month={d?.month || todayKey(new Date(e.created_at)).slice(0, 7)}
+                createdLabel={todayKey(new Date(e.created_at))}
+              />
             )
           })}
           {expenses.length === 0 && (

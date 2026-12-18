@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { serviceClient } from '@/lib/supabase/service'
-import { countUnread, listNotifications } from '@/lib/notifications'
+import { countUnread, listUserNotifications } from '@/lib/notifications'
 
 /** إشعارات المستخدم الحالي — قايمة + عدد غير المقروء */
 export async function getMyNotifications() {
@@ -13,7 +13,7 @@ export async function getMyNotifications() {
   } = await supabase.auth.getUser()
   if (!user) return { error: 'غير مصرح', items: [], unread: 0 }
   try {
-    const [items, unread] = await Promise.all([listNotifications(user.id, 50), countUnread(user.id)])
+    const [items, unread] = await Promise.all([listUserNotifications(user.id, 50), countUnread(user.id)])
     return { items, unread }
   } catch (e: any) {
     return { error: e?.message || 'فشل التحميل', items: [], unread: 0 }

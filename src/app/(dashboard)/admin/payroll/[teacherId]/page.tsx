@@ -1,6 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
+import { studentSessionRate } from '@/lib/teacher-payroll'
+import { teacherScores } from '@/lib/cumulative'
+import { currentMonthKey } from '@/lib/dues'
 import { PayrollShare } from '../PayrollShare'
 import { StudentGroupsList } from '../StudentGroupsList'
 
@@ -54,16 +57,22 @@ export default async function TeacherPayrollDetailPage({
   const attendance: any[] = []
   let off = 0
   while (true) {
-    const { data: chunk } = await supabase
-      .from('attendance')
-      .select(
-        'id, student_id, session_date, status, session_num, rating, notes, students(name, code, session_duration, monthly_sessions, price_per_session)'
-      )
-      .eq('teacher_id', teacherId)
-      .gte('session_date', start)
-      .lte('session_date', end)
-      .order('session_date', { ascending: false })
-      .range(off, off + 999)
+    const sel = (withRate: boolean) =>
+      supabase
+        .from('attendance')
+        .select(
+          `id, student_id, session_date, status, session_num, rating, notes, students(name, code, session_duration, monthly_sessions, price_per_session${withRate ? ', teacher_session_rate' : ''})`
+        )
+        .eq('teacher_id', teacherId)
+        .gte('session_date', start)
+        .lte('session_date', end)
+        .order('session_date', { ascending: false })
+        .order('id', { ascending: false })
+        .range(off, off + 999)
+    let res = await sel(true)
+    // العمود لسه مش موجود (migration 009)؟ نرجع للسلوك القديم بدل ما الصفحة تقع
+    if (res.error) res = await sel(false)
+    const chunk = res.data as any[] | null
     if (!chunk?.length) break
     attendance.push(...chunk)
     if (chunk.length < 1000) break
@@ -86,8 +95,7 @@ export default async function TeacherPayrollDetailPage({
   for (const a of present) {
     const sid = a.student_id || 'unknown'
     const st = a.students as any
-    let price = Number(st?.price_per_session || 0) > 0 ? Number(st.price_per_session) : teacherDefault
-    if (price < DEFAULT_RATE) price = DEFAULT_RATE
+    const price = studentSessionRate(st, teacherDefault)
     if (!byStudent[sid]) {
       byStudent[sid] = {
         id: sid,
@@ -111,6 +119,18 @@ export default async function TeacherPayrollDetailPage({
   const groups = Object.values(byStudent).sort((a, b) => b.sessions.length - a.sessions.length)
   const totalSessions = present.length
   const due = groups.reduce((s, g) => s + g.sessions.length * g.price, 0)
+
+  // تقييم المعلم — من نفس مصدر التقرير التراكمي، ومفيش رقم بيتحسب هنا
+  let score: number | null = null
+  let scoreCount = 0
+  const scoreMonth = key === 'all' ? currentMonthKey() : key
+  try {
+    const row = (await teacherScores(scoreMonth)).get(teacherId)
+    score = row?.composite ?? null
+    scoreCount = row?.evaluationCount ?? 0
+  } catch {
+    /* التقييم مش حرج */
+  }
 
   const shareGroups = groups.map((g) => ({
     name: g.name,
@@ -137,6 +157,25 @@ export default async function TeacherPayrollDetailPage({
           </p>
         </div>
       </header>
+
+      <section className="px-4 mb-3">
+        <Link
+          href={`/admin/cumulative/${teacherId}?month=${scoreMonth}`}
+          className="card p-3 flex items-center justify-between"
+        >
+          <div>
+            <p className="text-[12px] font-bold" style={{ color: '#3f4944' }}>
+              تقييم المعلم · {scoreMonth}
+            </p>
+            <p className="text-[11px] mt-0.5" style={{ color: '#6f7974' }}>
+              {score == null ? 'مفيش تقييمات لهذا الشهر' : `من ${scoreCount} تقييم · التفاصيل`}
+            </p>
+          </div>
+          <span className="text-[18px] font-bold" style={{ color: score == null ? '#8b968f' : '#176b52' }}>
+            {score == null ? '—' : `${score} / 5`}
+          </span>
+        </Link>
+      </section>
 
       <section className="px-4 mb-4 grid grid-cols-3 gap-2">
         <div className="card p-3 text-center">

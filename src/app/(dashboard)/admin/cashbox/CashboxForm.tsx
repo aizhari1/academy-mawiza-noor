@@ -3,12 +3,24 @@
 import { useState, useTransition } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
+import { ArabicMonthField, arabicMonthLabel } from '@/components/ArabicMonthField'
+
+function defaultExpenseMonth() {
+  const now = new Date()
+  // أول يومين من الشهر → المصروف الافتراضي للشهر السابق (قبض متأخر)
+  if (now.getDate() <= 2) {
+    const d = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  }
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
 
 export function CashboxForm() {
   const router = useRouter()
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState('رواتب')
   const [description, setDescription] = useState('')
+  const [month, setMonth] = useState(defaultExpenseMonth)
   const [msg, setMsg] = useState('')
   const [isPending, startTransition] = useTransition()
 
@@ -17,6 +29,10 @@ export function CashboxForm() {
     const amt = Number(amount)
     if (!amt || amt <= 0) {
       setMsg('أدخل مبلغاً صحيحاً')
+      return
+    }
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      setMsg('اختار شهر صحيح')
       return
     }
     startTransition(async () => {
@@ -28,11 +44,17 @@ export function CashboxForm() {
         actor_id: user?.id,
         action: 'finance_expense',
         entity_type: 'finance',
-        details: { amount: amt, category, description, entry_type: 'مصروف' },
+        details: {
+          amount: amt,
+          category,
+          description,
+          entry_type: 'مصروف',
+          month,
+        },
       })
       if (error) setMsg(error.message)
       else {
-        setMsg('تم تسجيل المصروف')
+        setMsg(`تم تسجيل المصروف على شهر ${arabicMonthLabel(month)}`)
         setAmount('')
         setDescription('')
         router.refresh()
@@ -45,8 +67,10 @@ export function CashboxForm() {
       <input
         type="number"
         min={1}
+        step="0.01"
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
+        dir="ltr"
         placeholder="المبلغ"
         className="w-full rounded-xl border px-3 py-2.5 text-[14px]"
         style={{ borderColor: '#e5efe8' }}
@@ -63,6 +87,12 @@ export function CashboxForm() {
         <option value="مستلزمات">مستلزمات</option>
         <option value="أخرى">أخرى</option>
       </select>
+      <div>
+        <label className="text-[11px] font-bold block mb-1" style={{ color: '#6f7974' }}>
+          شهر الاستحقاق (مش شهر الدفع)
+        </label>
+        <ArabicMonthField value={month} onChange={setMonth} disabled={isPending} />
+      </div>
       <input
         value={description}
         onChange={(e) => setDescription(e.target.value)}
