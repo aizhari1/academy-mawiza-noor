@@ -18,6 +18,17 @@ async function actor() {
   return { user, role, name: p?.full_name || role }
 }
 
+const num1to5 = (v: FormDataEntryValue | null) => {
+  const n = Math.round(Number(v))
+  return Number.isFinite(n) && n >= 1 && n <= 5 ? n : null
+}
+
+/**
+ * حفظ تقييم الحصة.
+ * الحقول العشرة كلها مطلوبة زي شاشة موعظة ونور: حضور الطالب · الكاميرا · التفاعل ·
+ * أداء الحصة · جودة الصوت · الحفظ · التجويد · المراجعة · الواجب، والملاحظة اختيارية.
+ * التقييم مش بيكتب حضور ومش بيسجّل حصة — الحصة بتتسجل من شاشة الحضور.
+ */
 export async function saveSessionTeacherEval(formData: FormData) {
   try {
     const a = await actor()
@@ -28,28 +39,29 @@ export async function saveSessionTeacherEval(formData: FormData) {
     const sessionDate = String(formData.get('session_date') || '').trim()
     const attendanceId = String(formData.get('attendance_id') || '').trim() || null
     const camera = String(formData.get('camera') || '').trim()
-    const performance = Math.min(5, Math.max(1, Math.round(Number(formData.get('performance') || 3))))
-    const quality = Math.min(5, Math.max(1, Math.round(Number(formData.get('quality') || 3))))
-    const interactionRaw = String(formData.get('interaction') || '').trim()
-    const interaction = interactionRaw ? Math.min(5, Math.max(1, Math.round(Number(interactionRaw)))) : null
-    // عمل الطالب: أربع خانات اختيارية 1–5
-    const workScore = (key: string) => {
-      const raw = String(formData.get(key) || '').trim()
-      if (!raw) return null
-      const n = Math.round(Number(raw))
-      return Number.isFinite(n) ? Math.min(5, Math.max(1, n)) : null
-    }
-    const memorization = workScore('memorization')
-    const tajweed = workScore('tajweed')
-    const revision = workScore('revision')
-    const homework = workScore('homework')
+    const presence = String(formData.get('presence') || '').trim()
+    const interaction = num1to5(formData.get('interaction'))
+    const performance = num1to5(formData.get('performance'))
+    const quality = num1to5(formData.get('quality'))
+    const memorization = num1to5(formData.get('memorization'))
+    const tajweed = num1to5(formData.get('tajweed'))
+    const review = num1to5(formData.get('review'))
+    const homework = num1to5(formData.get('homework'))
     const notes = String(formData.get('notes') || '').trim() || null
 
-    if (!teacherId) return { error: 'اختَر المعلم' }
-    if (!sessionDate) return { error: 'اختَر تاريخ الحصة' }
-    if (!(CAMERA_STATES as readonly string[]).includes(camera)) {
-      return { error: `حدّد حالة الكاميرا (${CAMERA_STATES.join(' / ')})` }
-    }
+    const missing: string[] = []
+    if (!teacherId) missing.push('المعلم')
+    if (!sessionDate) missing.push('تاريخ الحصة')
+    if (!presence) missing.push('حضور الطالب')
+    if (!(CAMERA_STATES as readonly string[]).includes(camera)) missing.push('الكاميرا')
+    if (!interaction) missing.push('التفاعل')
+    if (!performance) missing.push('أداء الحصة')
+    if (!quality) missing.push('جودة الصوت')
+    if (!memorization) missing.push('الحفظ')
+    if (!tajweed) missing.push('التجويد')
+    if (!review) missing.push('المراجعة')
+    if (!homework) missing.push('الواجب')
+    if (missing.length) return { error: `ناقص: ${missing.join(' · ')}`, missing }
 
     let sb: any
     try {
@@ -67,20 +79,8 @@ export async function saveSessionTeacherEval(formData: FormData) {
       studentName = st?.name || null
     }
 
-    /**
-     * الدرجة: الحصة = متوسط الأداء والجودة.
-     * عمل الطالب (لو اتسجل) = متوسط الأربعة، والدرجة تبقى نصف حصة ونصف عمل — بنفس شكل
-     * النسخة اللي الموقع شغال بيها (score_version 2 و score_parts).
-     * من غير عمل طالب: الدرجة = الحصة زي الأول، و score_version 1.
-     */
-    const sessionPart = Math.round(((performance + quality) / 2) * 10) / 10
-    const workParts = [memorization, tajweed, revision, homework].filter((n): n is number => n != null)
-    const workPart = workParts.length
-      ? Math.round((workParts.reduce((a, b) => a + b, 0) / workParts.length) * 10) / 10
-      : null
-    const avg = workPart == null ? sessionPart : Math.round(((sessionPart + workPart) / 2) * 10) / 10
-    const scoreVersion = workPart == null ? 1 : 2
-    const scoreParts = workPart == null ? null : { session: sessionPart, work: workPart }
+    // الدرجة زي أشبال: متوسط الأداء والجودة
+    const avg = Math.round(((performance! + quality!) / 2) * 10) / 10
 
     const { error } = await sb.from('activity_log').insert({
       actor_id: a.user.id,
@@ -94,19 +94,15 @@ export async function saveSessionTeacherEval(formData: FormData) {
         student_name: studentName,
         session_date: sessionDate,
         attendance_id: attendanceId,
+        presence,
+        teacher_presence: String(formData.get('teacher_presence') || '') || null,
         camera,
+        interaction,
         performance,
         quality,
-        // التفاعل بيتخزن رقم عشان يدخل في درجة الإشراف، مش نص في الملاحظات
-        interaction,
-        // الخانات الأربعة بتتخزن بس لو اتسجلت، عشان الصفوف القديمة تفضل زي ما هي
-        ...(memorization == null ? {} : { memorization }),
-        ...(tajweed == null ? {} : { tajweed }),
-        ...(revision == null ? {} : { revision }),
-        ...(homework == null ? {} : { homework }),
+        // عمل الطالب بأرقامه، مش نص جوه الملاحظة
+        student_work: { memorization, tajweed, review, homework },
         score: avg,
-        score_version: scoreVersion,
-        ...(scoreParts ? { score_parts: scoreParts } : {}),
         notes,
         evaluator_role: a.role,
         evaluator_name: a.name,
@@ -116,14 +112,14 @@ export async function saveSessionTeacherEval(formData: FormData) {
     if (error) return { error: error.message }
 
     revalidatePath('/admin/session-eval')
+    revalidatePath('/admin/session-desk')
     revalidatePath('/admin/teacher-eval')
     revalidatePath('/admin/evaluations')
+    revalidatePath('/admin/cumulative')
     revalidatePath('/supervisor')
     return {
       success: true,
-      message: `تم تقييم حصة ${teacher.name} · كاميرا ${camera} · أداء ${performance} · جودة ${quality}${
-        interaction ? ` · تفاعل ${interaction}` : ''
-      }${workPart == null ? '' : ` · عمل الطالب ${workPart}`} · الدرجة ${avg}`,
+      message: `تم تقييم حصة ${teacher.name} · كاميرا ${camera} · أداء ${performance} · جودة ${quality} · تفاعل ${interaction}`,
     }
   } catch (e: any) {
     return { error: e?.message || 'خطأ غير متوقع' }
