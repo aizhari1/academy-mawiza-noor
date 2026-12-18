@@ -31,6 +31,10 @@ export type SessionRating = {
   notes: string | null
   /** عمل الطالب: الحفظ · التجويد · المراجعة · الواجب — أرقام 1..5 أو null */
   studentWork: { memorization: number | null; tajweed: number | null; review: number | null; homework: number | null }
+  /** الملاحظة بعد ما اتشال منها المعايير اللي ليها خانة — الجملة اللي فضلت */
+  noteText: string | null
+  /** التقييم فيه عمل طالب مخزّن كأرقام */
+  hasWork: boolean
   /** معايير إضافية مكتوبة في ملاحظة التقييم (زي الحفظ والتجويد) — بتتعرض زي ما هي عشان الدرجة تبقى مفهومة */
   extraCriteria: { label: string; value: number }[]
   evaluatorName: string | null

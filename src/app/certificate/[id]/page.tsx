@@ -51,7 +51,7 @@ export default async function PublicCertificatePage({ params }: { params: Promis
         <PrintButton />
       </div>
       <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-sm">
-        <ScaledCertificate data={data} width={390} />
+        <ScaledCertificate data={data} maxWidth={390} />
       </div>
       <p className="text-[11px] print:hidden" style={{ color: '#6f7974' }}>
         رابط الشهادة يفتح لأي حد عنده الرابط.

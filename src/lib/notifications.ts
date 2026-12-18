@@ -159,7 +159,8 @@ export async function generateTeacherSessionReminders() {
 
   const byTeacher = new Map<string, any[]>()
   for (const e of todayEntries) {
-    const tid = e.teacher_id || e.teachers?.id
+    const teacherRel = Array.isArray(e.teachers) ? e.teachers[0] : e.teachers
+    const tid = e.teacher_id || teacherRel?.id
     if (!tid) continue
     if (!byTeacher.has(tid)) byTeacher.set(tid, [])
     byTeacher.get(tid)!.push(e)

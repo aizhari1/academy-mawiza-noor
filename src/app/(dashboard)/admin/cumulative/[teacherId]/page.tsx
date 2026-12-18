@@ -27,7 +27,7 @@ export default async function CumulativeTeacherPage({
     {
       label: 'تقييم الإدارة',
       value: r.admin != null ? `${r.admin}/5` : '—',
-      hint: `${r.adminN} تقييم · سرعة ${r.crit.speed ?? '—'} · التزام ${r.crit.commitment ?? '—'} · حضور ${r.crit.attendance ?? '—'}`,
+      hint: `${r.adminN} تقييم${(r.crit || []).length ? ' · ' + r.crit.map((c) => `${c.label} ${c.value ?? '—'}`).join(' · ') : ''}`,
     },
     {
       label: 'تقييم الإشراف (حصص)',
