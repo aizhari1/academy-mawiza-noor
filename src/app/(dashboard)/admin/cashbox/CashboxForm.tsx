@@ -1,8 +1,9 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
+import { ArabicMonthField, arabicMonthLabel } from '@/components/ArabicMonthField'
 
 function defaultExpenseMonth() {
   const now = new Date()
@@ -14,21 +15,8 @@ function defaultExpenseMonth() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
-function monthOptions() {
-  const out: { value: string; label: string }[] = []
-  const now = new Date()
-  for (let i = 0; i < 8; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })
-    out.push({ value, label })
-  }
-  return out
-}
-
 export function CashboxForm() {
   const router = useRouter()
-  const options = useMemo(() => monthOptions(), [])
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState('رواتب')
   const [description, setDescription] = useState('')
@@ -66,7 +54,7 @@ export function CashboxForm() {
       })
       if (error) setMsg(error.message)
       else {
-        setMsg(`تم تسجيل المصروف على شهر ${month}`)
+        setMsg(`تم تسجيل المصروف على شهر ${arabicMonthLabel(month)}`)
         setAmount('')
         setDescription('')
         router.refresh()
@@ -78,52 +66,53 @@ export function CashboxForm() {
     <form onSubmit={submit} className="space-y-2">
       <input
         type="number"
+        min={1}
         step="0.01"
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
+        dir="ltr"
         placeholder="المبلغ"
-        className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
-        required
+        className="w-full rounded-xl border px-3 py-2.5 text-[14px]"
+        style={{ borderColor: '#e5efe8' }}
       />
       <select
         value={category}
         onChange={(e) => setCategory(e.target.value)}
-        className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
+        className="w-full rounded-xl border px-3 py-2.5 text-[14px] bg-white"
+        style={{ borderColor: '#e5efe8' }}
       >
-        <option>رواتب</option>
-        <option>رواتب إشراف</option>
-        <option>إيجار</option>
-        <option>مصاريف تشغيل</option>
-        <option>أخرى</option>
+        <option value="رواتب">رواتب</option>
+        <option value="إيجار">إيجار</option>
+        <option value="إنترنت">إنترنت</option>
+        <option value="مستلزمات">مستلزمات</option>
+        <option value="أخرى">أخرى</option>
       </select>
       <div>
-        <label className="text-[11px] font-bold block mb-1">شهر الاستحقاق (مش شهر الدفع)</label>
-        <select
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        <label className="text-[11px] font-bold block mb-1" style={{ color: '#6f7974' }}>
+          شهر الاستحقاق (مش شهر الدفع)
+        </label>
+        <ArabicMonthField value={month} onChange={setMonth} disabled={isPending} />
       </div>
       <input
         value={description}
         onChange={(e) => setDescription(e.target.value)}
-        placeholder="الوصف"
-        className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
+        placeholder="وصف / ملاحظات"
+        className="w-full rounded-xl border px-3 py-2.5 text-[14px]"
+        style={{ borderColor: '#e5efe8' }}
       />
-      {msg && <p className="text-[12px] text-[#0d9b8a]">{msg}</p>}
       <button
         type="submit"
         disabled={isPending}
-        className="w-full bg-[#0d9b8a] text-white py-2.5 rounded-xl font-bold disabled:opacity-50"
+        className="w-full py-2.5 rounded-xl text-white font-bold text-[13px] disabled:opacity-50"
+        style={{ background: '#ba1a1a' }}
       >
-        تسجيل المصروف
+        {isPending ? 'جاري التسجيل...' : 'تسجيل مصروف'}
       </button>
+      {msg && (
+        <p className="text-[12px] text-center font-bold" style={{ color: msg.includes('تم') ? '#176b52' : '#ba1a1a' }}>
+          {msg}
+        </p>
+      )}
     </form>
   )
 }

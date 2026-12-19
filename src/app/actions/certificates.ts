@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { requireStaff as guardStaff } from '@/lib/auth-guards'
+import { requireStaff } from '@/lib/auth-guards'
 import { serviceClient } from '@/lib/supabase/service'
 import { TEMPLATES } from '@/lib/certificates'
 
@@ -9,19 +9,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const KEYS = TEMPLATES.map((t) => t.key as string)
 const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n)
 
-async function requireStaff(): Promise<{ ok: true; userId: string; role: string } | { ok: false; error: string }> {
-  const r = await guardStaff()
-  if (!r.ok || !r.userId) return { ok: false, error: r.error || 'غير مصرح' }
-  return { ok: true, userId: r.userId, role: String(r.role || '') }
-}
-
-/** اقتراحات تلقائية للشهادة من بيانات الطالب وتقارير حصصه */
+/** اقتراحات الشهادة من بيانات الطالب وحضوره — بترجع فاضي لو مفيش بيانات، مش بتخترع */
 export async function getCertificateSuggestions(studentId: string) {
   const auth = await requireStaff()
-  if (!auth.ok) return { error: (auth as any).error as string }
+  if (!auth.ok) return { error: auth.error || 'غير مصرح' }
   if (!UUID.test(studentId)) return { error: 'معرّف غير صالح' }
   const sb = serviceClient()
-  const { data: st } = await sb.from('students').select('id, name, phone, teacher_id, teachers(name)').eq('id', studentId).maybeSingle()
+  const { data: st } = await sb
+    .from('students')
+    .select('id, name, phone, teacher_id, teachers(name)')
+    .eq('id', studentId)
+    .maybeSingle()
   if (!st) return { error: 'الطالب غير موجود' }
 
   const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)
@@ -64,7 +62,7 @@ export async function createCertificate(input: {
   signer?: string
 }) {
   const auth = await requireStaff()
-  if (!auth.ok) return { error: (auth as any).error as string }
+  if (!auth.ok) return { error: auth.error || 'غير مصرح' }
   const student_name = clip(input.student_name, 80)
   if (!student_name) return { error: 'اسم الطالب مطلوب' }
   if (!KEYS.includes(input.template)) return { error: 'القالب غير صالح' }
@@ -101,7 +99,7 @@ export async function createCertificate(input: {
 
 export async function markCertificateSent(id: string) {
   const auth = await requireStaff()
-  if (!auth.ok) return { error: (auth as any).error as string }
+  if (!auth.ok) return { error: auth.error || 'غير مصرح' }
   if (!UUID.test(id)) return { error: 'معرّف غير صالح' }
   const sb = serviceClient()
   const { data: c } = await sb.from('certificates').select('sent_count').eq('id', id).maybeSingle()
@@ -113,8 +111,8 @@ export async function markCertificateSent(id: string) {
 
 export async function deleteCertificate(id: string) {
   const auth = await requireStaff()
-  if (!auth.ok) return { error: (auth as any).error as string }
-  if (auth.role !== 'admin') return { error: 'الحذف للإدارة فقط' }
+  if (!auth.ok) return { error: auth.error || 'غير مصرح' }
+  if (String(auth.role || '') !== 'admin') return { error: 'الحذف للإدارة فقط' }
   if (!UUID.test(id)) return { error: 'معرّف غير صالح' }
   const { error } = await serviceClient().from('certificates').delete().eq('id', id)
   if (error) return { error: error.message }

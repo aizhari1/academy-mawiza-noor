@@ -3,8 +3,9 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { deleteExpense, updateExpense } from './expense-actions'
+import { ArabicMonthField, arabicMonthLabel } from '@/components/ArabicMonthField'
 
-const CATEGORIES = ['رواتب', 'رواتب إشراف', 'إيجار', 'مصاريف تشغيل', 'أخرى']
+const CATEGORIES = ['رواتب', 'إيجار', 'إنترنت', 'مستلزمات', 'أخرى']
 
 type Props = {
   id: string
@@ -32,16 +33,14 @@ export function ExpenseRow({
   const [msg, setMsg] = useState('')
   const [pending, start] = useTransition()
 
+  const categoryOptions = CATEGORIES.includes(initialCategory)
+    ? CATEGORIES
+    : [initialCategory || 'أخرى', ...CATEGORIES]
+
   function save() {
     setMsg('')
     start(async () => {
-      const r = await updateExpense({
-        id,
-        amount: Number(amount),
-        category,
-        description,
-        month,
-      })
+      const r = await updateExpense({ id, amount: Number(amount), category, description, month })
       if (r?.error) {
         setMsg(r.error)
         return
@@ -75,30 +74,34 @@ export function ExpenseRow({
           step="0.01"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          className="w-full border rounded-xl px-3 py-2 text-[13px]"
+          dir="ltr"
+          className="w-full rounded-xl border px-3 py-2 text-[13px]"
+          style={{ borderColor: '#e5efe8' }}
           placeholder="المبلغ"
         />
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="w-full border rounded-xl px-3 py-2 text-[13px]"
+          className="w-full rounded-xl border px-3 py-2 text-[13px] bg-white"
+          style={{ borderColor: '#e5efe8' }}
         >
-          {CATEGORIES.map((c) => (
+          {categoryOptions.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
           ))}
         </select>
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className="w-full border rounded-xl px-3 py-2 text-[13px]"
-        />
+        <div>
+          <label className="text-[11px] font-bold block mb-1" style={{ color: '#6f7974' }}>
+            شهر الاستحقاق
+          </label>
+          <ArabicMonthField value={month} onChange={setMonth} disabled={pending} />
+        </div>
         <input
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="w-full border rounded-xl px-3 py-2 text-[13px]"
+          className="w-full rounded-xl border px-3 py-2 text-[13px]"
+          style={{ borderColor: '#e5efe8' }}
           placeholder="الوصف"
         />
         {msg && (
@@ -143,10 +146,10 @@ export function ExpenseRow({
         <div className="min-w-0">
           <p className="font-semibold">{initialCategory || 'مصروف'}</p>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            {initialDescription || createdLabel} · {initialMonth}
+            {initialDescription || createdLabel} · <span dir="rtl">{arabicMonthLabel(initialMonth)}</span>
           </p>
         </div>
-        <span className="font-bold shrink-0" style={{ color: '#ba1a1a' }}>
+        <span className="font-bold shrink-0" dir="ltr" style={{ color: '#ba1a1a' }}>
           -{Number(initialAmount || 0).toLocaleString('en-US')}
         </span>
       </div>
